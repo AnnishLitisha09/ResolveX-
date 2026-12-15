@@ -12,6 +12,7 @@
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"cyan,green\" \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "build": "npm --prefix client run build",
     "start": "npm --prefix server run start",
+    "seed:admin": "npm --prefix server run seed:admin",
     "test:server": "npm --prefix server test",
     "test:client": "npm --prefix client test",
     "test": "npm --prefix server test && npm --prefix client test"
