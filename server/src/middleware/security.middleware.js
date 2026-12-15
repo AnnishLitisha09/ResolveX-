@@ -28,7 +28,19 @@ export const apiRateLimiter = rateLimit({
   max: env.RATE_LIMIT_MAX,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: () => env.NODE_ENV === 'test',
   handler: (_req, _res, next) => {
     next(new ApiError(429, 'Too many requests, please try again later.'));
+  },
+});
+
+export const authRateLimiter = rateLimit({
+  windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  max: env.AUTH_RATE_LIMIT_MAX,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.NODE_ENV === 'test',
+  handler: (_req, _res, next) => {
+    next(new ApiError(429, 'Too many authentication attempts. Please try again later.'));
   },
 });
