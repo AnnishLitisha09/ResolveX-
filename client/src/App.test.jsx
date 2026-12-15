@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from './context/AppContext.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
 import { AppRoutes } from './App.jsx';
 import * as healthService from './services/healthService.js';
 
@@ -33,14 +34,20 @@ const MOCK_HEALTH_RESPONSE = {
 };
 
 describe('ResolveX Frontend Foundation', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   it('renders AppLayout, product roles, and live API health status', async () => {
     vi.mocked(healthService.fetchHealthStatus).mockResolvedValue(MOCK_HEALTH_RESPONSE);
 
     render(
       <AppProvider>
-        <MemoryRouter initialEntries={['/']} future={ROUTER_FUTURE}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']} future={ROUTER_FUTURE}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </AppProvider>
     );
 
@@ -60,9 +67,11 @@ describe('ResolveX Frontend Foundation', () => {
 
     render(
       <AppProvider>
-        <MemoryRouter initialEntries={['/system-status']} future={ROUTER_FUTURE}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/system-status']} future={ROUTER_FUTURE}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </AppProvider>
     );
 
@@ -77,9 +86,11 @@ describe('ResolveX Frontend Foundation', () => {
 
     render(
       <AppProvider>
-        <MemoryRouter initialEntries={['/unknown-path']} future={ROUTER_FUTURE}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/unknown-path']} future={ROUTER_FUTURE}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </AppProvider>
     );
 

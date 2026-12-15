@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom';
 import { Activity, ArrowRight, RefreshCw, Server } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { RoleOverviewCard } from '../components/RoleOverviewCard.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
-import { ROLE_DEFINITIONS } from '../utils/constants.js';
+import { getRoleHomePath, ROLE_DEFINITIONS } from '../utils/constants.js';
 import { formatUptime } from '../utils/formatters.js';
 
 export function HomePage() {
   const { appName, health, healthLoading, healthError, refreshHealth } = useApp();
+  const { user, isAuthenticated } = useAuth();
 
   const statusTone = healthLoading
     ? 'loading'
@@ -31,14 +33,14 @@ export function HomePage() {
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl space-y-3">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              Phase 1 • Project Foundation
+              Auth &amp; RBAC Enabled
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {appName} — Intelligent Community Incident Intelligence &amp; Resolution Platform
             </h1>
             <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-              Full-stack MERN architecture initialized with Express, Mongoose, Zod validation,
-              Socket.IO, React Router, Axios, and Tailwind CSS.
+              Full-stack MERN platform with JWT authentication, bcrypt password hashing, Zod
+              validation, and role-based access control.
             </p>
           </div>
 
@@ -52,13 +54,23 @@ export function HomePage() {
               <RefreshCw className={`h-4 w-4 ${healthLoading ? 'animate-spin' : ''}`} />
               Refresh Health
             </button>
-            <Link
-              to="/system-status"
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-2xs transition hover:bg-indigo-700"
-            >
-              Inspect Diagnostics
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                to={getRoleHomePath(user.role)}
+                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-2xs transition hover:bg-indigo-700"
+              >
+                Open Workspace
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-2xs transition hover:bg-indigo-700"
+              >
+                Sign In
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
           </div>
         </div>
       </section>

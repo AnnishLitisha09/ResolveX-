@@ -1,10 +1,14 @@
-import { NavLink } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { LogOut, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getRoleHomePath } from '../utils/constants.js';
 import { StatusBadge } from './StatusBadge.jsx';
 
 export function Navbar() {
   const { appName, health, healthLoading, healthError } = useApp();
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
 
   let badgeStatus = 'loading';
   let badgeLabel = 'Checking API...';
@@ -22,6 +26,11 @@ export function Navbar() {
     }
   }
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   const navLinkClass = ({ isActive }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive
@@ -31,7 +40,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-6">
           <NavLink to="/" className="flex items-center gap-2.5 text-slate-900">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
@@ -49,13 +58,49 @@ export function Navbar() {
             <NavLink to="/" end className={navLinkClass}>
               Overview
             </NavLink>
+            {isAuthenticated ? (
+              <NavLink to={getRoleHomePath(user.role)} className={navLinkClass}>
+                Workspace
+              </NavLink>
+            ) : null}
             <NavLink to="/system-status" className={navLinkClass}>
               System Health
             </NavLink>
           </nav>
         </div>
 
-        <StatusBadge status={badgeStatus} label={badgeLabel} />
+        <div className="flex items-center gap-3">
+          <StatusBadge status={badgeStatus} label={badgeLabel} />
+
+          {isAuthenticated ? (
+            <div className="flex items-center gap-2.5 border-l border-slate-200 pl-3">
+              <div className="hidden text-right sm:block">
+                <p className="text-xs font-semibold text-slate-900">{user.fullName}</p>
+                <p className="font-mono text-[11px] text-slate-500">{user.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+              <NavLink to="/login" className={navLinkClass}>
+                Sign In
+              </NavLink>
+              <NavLink
+                to="/register"
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
+              >
+                Register
+              </NavLink>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
