@@ -16,6 +16,18 @@ ResolveX addresses these gaps with preserved individual citizen `Report` records
 
 ---
 
+## Technologies Used
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, Vite, Tailwind CSS v4, React Router, Axios, Recharts, React Leaflet + OpenStreetMap, Socket.IO Client |
+| **Backend** | Node.js, Express.js, Socket.IO, Zod, Multer, Helmet, CORS, Express Rate Limit |
+| **Database & Storage** | MongoDB Atlas + Mongoose (11 models), Cloudinary Media Storage |
+| **Auth & Security** | JWT (`jsonwebtoken`), `bcryptjs`, `RevokedToken` TTL revocation, recursive NoSQL key sanitization |
+| **Testing & Tooling** | Vitest, Supertest, `mongodb-memory-server`, React Testing Library, `jsdom` |
+
+---
+
 ## Key Features
 
 - **Role-Based Access Control (RBAC):** Secure JWT authentication with bcrypt password hashing, stateless token revocation (`RevokedToken` TTL collection), rate limiting, and strict route/object ownership checks for `CITIZEN`, `DEPARTMENT_ADMIN`, and `FIELD_WORKER`.
@@ -41,12 +53,14 @@ ResolveX addresses these gaps with preserved individual citizen `Report` records
 
 ---
 
-## Implemented Application Views
+## Live Demonstration & Implemented Views
 
-All core user interfaces are implemented and routed in `client/src/App.jsx` (static screenshot binaries are intentionally omitted; start the app locally or run the demo seed script to inspect live views):
-- **Citizen Portal (`/citizen`, `/citizen/report`, `/citizen/map`, `/citizen/incidents/:id`)** — Report wizard with Leaflet pin picker, Cloudinary photo upload, duplicate warnings, status filter, timeline, and map.
-- **Admin Portal (`/admin`, `/admin/sla`, `/admin/analytics`, `/admin/map`, `/admin/users`, `/admin/incidents/:id`)** — Live filterable incident table, SLA monitoring tabs + policy editor, Recharts analytics charts, interactive OpenStreetMap pin explorer, user provisioning, and intelligence triage panels.
-- **Worker Portal (`/worker`, `/worker/map`, `/worker/tasks/:id`)** — Pending/active/completed work orders, Google Maps directions link, status progression controls, investigation notes, and before/after evidence uploader.
+All core user interfaces are routed in [client/src/App.jsx](client/src/App.jsx). Start the app locally (`npm run dev`) with the seeded Atlas demo data to walk through every role end-to-end:
+
+1. **Auth Showcase (`/login`, `/register`):** Standalone split-screen `AuthLayout` with password strength checks and dev quick-fill buttons for Demo Admin, Demo Citizen, and Demo Field Worker.
+2. **Citizen Portal (`/citizen`, `/citizen/report`, `/citizen/map`, `/citizen/incidents/:id`):** Interactive Leaflet map location picker, Cloudinary evidence upload (JPEG/PNG/WebP), duplicate draft/report suggestions, live status badges, and timeline history.
+3. **Admin Portal (`/admin`, `/admin/sla`, `/admin/analytics`, `/admin/map`, `/admin/users`, `/admin/incidents/:id`):** Filterable triage table, explainable 0–100 priority breakdown & worker recommendations, SLA policy editor & escalation audit queue, Recharts server-aggregated analytics (`daily`/`weekly`, dual-axis department performance, worker workload), and OpenStreetMap pin explorer.
+4. **Worker Portal (`/worker`, `/worker/map`, `/worker/tasks/:id`):** Work-order acceptance/rejection (`rejectionReason` persisted), Google Maps directions link, status progression (`ASSIGNED -> ACCEPTED -> IN_PROGRESS -> COMPLETED`), investigation notes, and before/after proof photo uploads.
 
 ---
 
@@ -87,7 +101,8 @@ Ten Mongoose collections enforce indexes, enums, and unique constraints:
 All intelligence algorithms are **deterministic and explainable** (no external AI APIs or machine learning):
 
 - **Duplicate Similarity ($0\text{–}1$, default threshold $0.65$):**
-  $$D = 0.40(\text{textJaccard}) + 0.30(\text{geoProximity}_{1000\text{m}}) + 0.20(\text{categoryMatch}) + 0.10(\text{timeProximity}_{7\text{d}})$$
+  $$D = 0.40(\text{textJaccard}_{\text{unigram+bigram}}) + 0.30(\text{geoProximity}_{\text{per-category}}) + 0.20(\text{categoryMatrix}) + 0.10(\text{timeProximity}_{\text{per-category}})$$
+  *(Includes domain stop words, neutral $0.5$ fallback when coordinates are missing, MongoDB bounding-box pre-filter, and same-citizen exclusion.)*
 - **Priority Score ($0\text{–}100$):**
   $$P = 0.35(\text{severity}) + 0.25(\text{affectedPopulation}) + 0.20(\text{urgency}) + 0.10(\text{age}) + 0.10(\text{communitySupport})$$
   Levels: `CRITICAL` ($80\text{–}100$), `HIGH` ($60\text{–}79$), `MEDIUM` ($35\text{–}59$), `LOW` ($0\text{–}34$).
@@ -205,19 +220,31 @@ The repository is configured for split production hosting (not yet live-hosted o
 
 ---
 
-## Code0 / AI Coding Assistant Usage Documentation
+## Code0 & AI-Assisted Development Experience
 
-Engineering work across phases used interactive AI coding assistance (including this Antigravity/Code0 assessment workflow) strictly within verified repository boundaries:
-- **Architecture & Boilerplate:** Structured Express routers, Zod validators, Mongoose schemas, Tailwind responsive views, and React Router guards iteratively across foundation, auth, incident workflow, intelligence engine, realtime worker dispatch, and SLA/analytics/map phases.
-- **Verification Discipline:** Bugs uncovered during automated test execution (such as score-boundary mismatch in `priorityScoring` inputs, corrupted-coordinate insertion bypassing Mongoose schema validation, missing `incidentId` inside an `IncidentActivity.create` refactor, and Render/Vercel `"resolvex": "file:.."` dependency isolation) were diagnosed directly from observed test outputs and fixed in source files.
-- **Deterministic Intelligence Rule:** No external LLM or AI APIs are called at runtime by ResolveX; all duplicate detection, priority scoring, worker ranking, and SLA threshold checks are explicit rule-based math implemented in `server/src/services/`.
+Development followed an iterative **human-verified engineering loop** using Code0 VS Code Extension outputs (saved under `analysis/`) and interactive AI pair programming. Every generated change was inspected, benchmarked against requirements, and validated with automated Vitest suites before acceptance:
+
+1. **Mongoose Schema & Indexing Audit (`analysis/Schema_Issues.md`):**
+   - *How it helped:* Surfaced missing `Department` references, optional `phone`/`skills` bounds, `resolvedAt` chronological invariants, and duplicate ObjectId risks in `dismissedDuplicates`.
+   - *Independently verified & adapted:* Rejected the generated suggestion to make `User.departmentId` `unique` (which would forbid multiple field workers in one department) and kept historic `slaDeadline` values valid (needed for overdue escalation records). Implemented [Department.model.js](server/src/models/Department.model.js), skill/dismissal deduplication hooks, `resolvedAt >= createdAt` checks, and same-department `Assignment` guards, then verified with [slaAndAnalytics.test.js](server/tests/slaAndAnalytics.test.js).
+2. **Duplicate Detection Review & Calibration (`analysis/Duplicate_Detection_Review.md`):**
+   - *How it helped:* Highlighted full-collection scanning overhead, generic street/road stop-word noise, missing-coordinate `0` penalties, binary category scoring, and uniform city/time radius limits.
+   - *Independently verified & implemented:* Added `getBoundingBox` MongoDB geospatial pre-filtering, domain stop words + two-word bigrams, a symmetric category similarity matrix, per-category distance/time windows, neutral `0.5` fallback for missing coordinates, and same-citizen candidate exclusion; updated and ran [intelligenceUnit.test.js](server/tests/intelligenceUnit.test.js) and [intelligenceIntegration.test.js](server/tests/intelligenceIntegration.test.js).
+3. **SLA Escalation Engine & Server-Side Analytics Debugging:**
+   - *How it helped:* Structured UTC threshold calculations (`75%` warning, `100%` overdue, `125%` escalation), idempotent `EscalationRecord` compound unique indexes, and MongoDB aggregation pipelines.
+   - *Independently verified & fixed:* Supertest integration tests caught a `ReferenceError` (`resolutionRatePct`) in `analytics.service.js` and live seeding on MongoDB Atlas revealed `7h`-old `HIGH` demo incidents stayed under their `12h` threshold; fixed both and verified live HTTP `200 OK` metrics and `Level 1` escalations against Atlas.
+4. **Auth Showcase & Recharts Dashboard UI Refinement:**
+   - *How it helped:* Extracted `/login` and `/register` out of the dashboard navbar into a dedicated split-screen `AuthLayout.jsx`, added dev quick-fill demo controls, and resolved pie-label overlaps and mismatched single-axis scales in `AdminAnalyticsPage.jsx`.
+   - *Independently verified & fixed:* React Testing Library caught an accessible label collision on `"Show password"` buttons in [Auth.test.jsx](client/src/Auth.test.jsx); resolved all `aria-label` collisions and verified `21/21` client tests + `vite build`.
+
+- **Deterministic Runtime Guarantee:** ResolveX makes zero external LLM/AI API calls at runtime—every recommendation, score, and escalation runs deterministically in `server/src/services/`.
 
 ---
 
 ## Known Limitations
 
 - **Single-process SLA scheduler:** `startBackgroundJobs()` runs `setInterval` inside the Node server process; scaling to multiple horizontal Render instances would benefit from a distributed job queue (e.g., BullMQ + Redis) or external cron trigger to reduce redundant sweeps (though DB unique indexes already prevent duplicate escalations).
-- **Single operational department grouping:** Incidents support optional `departmentId`, and `analytics.service.js` falls back to grouping department performance by `category` when a dedicated `Department` collection is not populated.
+- **Department CRUD unimplemented:** `Department` (`server/src/models/Department.model.js`) schema is defined and enforced on `Assignment` validation when `departmentId` is set, while incidents currently default `departmentId` to `null` and `analytics.service.js` groups operational performance by `category` until Department management endpoints are added.
 - **Production deployment unverified live:** Deployment configs (`render.yaml`, `client/vercel.json`) and CORS/Socket.IO production checks are prepared and locally built/tested, but live Vercel/Render instances have not been provisioned or probed externally.
 - **In-memory upload buffering:** `multer.memoryStorage()` buffers up to 5 x 5 MB images before streaming to Cloudinary, suitable for municipal report photos on standard Node memory limits.
 
