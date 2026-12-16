@@ -21,6 +21,7 @@ const envSchema = z
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+    SLA_CHECK_INTERVAL_MS: z.coerce.number().int().positive().default(60 * 1000),
     SEED_ADMIN_NAME: z.string().trim().optional().default(''),
     SEED_ADMIN_EMAIL: z.string().trim().optional().default(''),
     SEED_ADMIN_PASSWORD: z.string().trim().optional().default(''),
@@ -53,6 +54,6 @@ if (!parsed.success) {
 export const env = Object.freeze({
   ...parsed.data,
   ALLOWED_ORIGINS: parsed.data.CLIENT_URL.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
 });

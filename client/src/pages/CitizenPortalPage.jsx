@@ -78,11 +78,15 @@ export function CitizenPortalPage() {
     const handleLive = () => loadIncidents();
     socket.on('incident:updated', handleLive);
     socket.on('incident:assigned', handleLive);
-    socket.on('incident:consolidated', handleLive);
+    socket.on('incident:escalated', handleLive);
+    socket.on('dashboard:refresh', handleLive);
+    socket.on('connect', handleLive);
     return () => {
       socket.off('incident:updated', handleLive);
       socket.off('incident:assigned', handleLive);
-      socket.off('incident:consolidated', handleLive);
+      socket.off('incident:escalated', handleLive);
+      socket.off('dashboard:refresh', handleLive);
+      socket.off('connect', handleLive);
     };
   }, [socket, loadIncidents]);
 

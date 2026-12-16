@@ -9,10 +9,12 @@ import { setAuthToken } from './services/api.js';
 import * as authService from './services/authService.js';
 import * as healthService from './services/healthService.js';
 import * as incidentService from './services/incidentService.js';
+import * as notificationService from './services/notificationService.js';
 
 vi.mock('./services/healthService.js');
 vi.mock('./services/authService.js');
 vi.mock('./services/incidentService.js');
+vi.mock('./services/notificationService.js');
 
 const ROUTER_FUTURE = {
   v7_startTransition: true,
@@ -50,6 +52,10 @@ describe('Frontend Authentication & Role-Based Routing', () => {
     vi.mocked(incidentService.fetchAllIncidents).mockResolvedValue({
       success: true,
       data: { incidents: [], counts: { total: 0, byStatus: {}, byPriority: {} }, pagination: { page: 1, totalPages: 1, total: 0 } },
+    });
+    vi.mocked(notificationService.fetchNotifications).mockResolvedValue({
+      success: true,
+      data: { notifications: [], unreadCount: 0 },
     });
   });
 

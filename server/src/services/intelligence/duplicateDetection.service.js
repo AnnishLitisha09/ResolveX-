@@ -7,6 +7,7 @@ import { emitIncidentEvent } from '../../sockets/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { calculateDistanceMeters, hasValidCoordinates } from '../../utils/geo.util.js';
 import { evaluateIncidentPriority } from './priorityScoring.service.js';
+import { markIncidentSlaFinalStatus, syncIncidentSla } from '../sla.service.js';
 
 const STOP_WORDS = new Set([
   'a',
@@ -312,6 +313,10 @@ export async function confirmLinkIncidentReports({
   sourceIncident.status = INCIDENT_STATUSES.CLOSED;
 
   await Promise.all([targetIncident.save(), sourceIncident.save()]);
+  await Promise.all([
+    syncIncidentSla(targetIncident),
+    markIncidentSlaFinalStatus(sourceIncident._id, sourceIncident.status),
+  ]);
 
   const [targetActivity] = await Promise.all([
     IncidentActivity.create({

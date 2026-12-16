@@ -13,6 +13,7 @@
     "build": "npm --prefix client run build",
     "start": "npm --prefix server run start",
     "seed:admin": "npm --prefix server run seed:admin",
+    "seed:demo": "npm --prefix server run seed:demo",
     "test:server": "npm --prefix server test",
     "test:client": "npm --prefix client test",
     "test": "npm --prefix server test && npm --prefix client test"

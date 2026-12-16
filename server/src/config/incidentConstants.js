@@ -58,6 +58,36 @@ export const WORKER_ALLOWED_STATUS_TRANSITIONS = Object.freeze({
   [INCIDENT_STATUSES.IN_PROGRESS]: [INCIDENT_STATUSES.RESOLVED],
 });
 
+export const ASSIGNMENT_STATUSES = Object.freeze({
+  ASSIGNED: 'ASSIGNED',
+  ACCEPTED: 'ACCEPTED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  REJECTED: 'REJECTED',
+});
+
+export const ASSIGNMENT_STATUS_LIST = Object.freeze(Object.values(ASSIGNMENT_STATUSES));
+
+export const ALLOWED_ASSIGNMENT_TRANSITIONS = Object.freeze({
+  [ASSIGNMENT_STATUSES.ASSIGNED]: [ASSIGNMENT_STATUSES.ACCEPTED, ASSIGNMENT_STATUSES.REJECTED],
+  [ASSIGNMENT_STATUSES.ACCEPTED]: [ASSIGNMENT_STATUSES.IN_PROGRESS],
+  [ASSIGNMENT_STATUSES.IN_PROGRESS]: [ASSIGNMENT_STATUSES.COMPLETED],
+  [ASSIGNMENT_STATUSES.COMPLETED]: [],
+  [ASSIGNMENT_STATUSES.REJECTED]: [],
+});
+
+export const NOTIFICATION_TYPES = Object.freeze([
+  'INCIDENT_SUBMITTED',
+  'INCIDENT_UPDATED',
+  'INCIDENT_ESCALATED',
+  'SLA_WARNING',
+  'SLA_OVERDUE',
+  'ASSIGNMENT_CREATED',
+  'ASSIGNMENT_ACCEPTED',
+  'ASSIGNMENT_REJECTED',
+  'ASSIGNMENT_COMPLETED',
+]);
+
 export const PRIORITY_LEVELS = Object.freeze({
   LOW: 'LOW',
   MEDIUM: 'MEDIUM',
@@ -70,12 +100,41 @@ export const PRIORITY_LEVEL_LIST = Object.freeze(Object.values(PRIORITY_LEVELS))
 export const IMPACT_LEVEL_LIST = Object.freeze(['LOW', 'MODERATE', 'HIGH', 'SEVERE']);
 export const RISK_LEVEL_LIST = Object.freeze(['LOW', 'MODERATE', 'HIGH', 'IMMEDIATE']);
 
+/**
+ * Demonstration SLA policy defaults (not real-world municipal standards).
+ * Response hours: target time for initial triage/acknowledgment.
+ * Resolution hours: target time for complete incident resolution.
+ */
+export const PRIORITY_RESPONSE_HOURS = Object.freeze({
+  [PRIORITY_LEVELS.CRITICAL]: 1,
+  [PRIORITY_LEVELS.HIGH]: 3,
+  [PRIORITY_LEVELS.MEDIUM]: 6,
+  [PRIORITY_LEVELS.LOW]: 12,
+});
+
 export const PRIORITY_SLA_HOURS = Object.freeze({
-  [PRIORITY_LEVELS.CRITICAL]: 12,
-  [PRIORITY_LEVELS.HIGH]: 24,
-  [PRIORITY_LEVELS.MEDIUM]: 48,
+  [PRIORITY_LEVELS.CRITICAL]: 4,
+  [PRIORITY_LEVELS.HIGH]: 12,
+  [PRIORITY_LEVELS.MEDIUM]: 24,
   [PRIORITY_LEVELS.LOW]: 72,
 });
+
+export const SLA_DEFAULT_THRESHOLDS = Object.freeze({
+  warningPct: 75,
+  overduePct: 100,
+  escalationPct: 125,
+});
+
+export const SLA_TRACKING_STATUSES = Object.freeze([
+  'ON_TRACK',
+  'WARNING',
+  'OVERDUE',
+  'ESCALATED',
+  'COMPLETED',
+  'CANCELLED',
+]);
+
+export const SLA_EVENT_TYPES = Object.freeze(['SLA_WARNING', 'SLA_OVERDUE', 'SLA_ESCALATED']);
 
 export const ACTIVITY_ACTION_TYPES = Object.freeze([
   'REPORT_SUBMITTED',
@@ -86,4 +145,7 @@ export const ACTIVITY_ACTION_TYPES = Object.freeze([
   'WORKER_RESOLVED',
   'REPORT_LINKED',
   'DUPLICATE_REJECTED',
+  'SLA_WARNING',
+  'SLA_OVERDUE',
+  'SLA_ESCALATED',
 ]);

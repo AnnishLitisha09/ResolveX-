@@ -4,6 +4,8 @@ import { Incident } from '../../models/Incident.model.js';
 import { IncidentActivity } from '../../models/IncidentActivity.model.js';
 import { emitIncidentEvent } from '../../sockets/index.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { notifyAdmins } from '../notification.service.js';
+import { syncIncidentSla } from '../sla.service.js';
 
 function clampScore(value) {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -161,6 +163,7 @@ export async function recalculateIncidentPriority(incidentId, overrides = {}, ad
   incident.priorityBreakdown = evaluation.priorityBreakdown;
 
   await incident.save();
+  await syncIncidentSla(incident);
 
   let activity = null;
   if (adminUser) {
@@ -179,7 +182,22 @@ export async function recalculateIncidentPriority(incidentId, overrides = {}, ad
   await incident.populate('citizenId', 'fullName email phone role');
   await incident.populate('assignedWorkerId', 'fullName email phone skills isAvailable');
 
-  emitIncidentEvent('incident:updated', { incident, activity });
+  const isEscalated =
+    incident.priorityScore > previousScore &&
+    (incident.priorityLevel === PRIORITY_LEVELS.HIGH ||
+      incident.priorityLevel === PRIORITY_LEVELS.CRITICAL);
+
+  if (isEscalated) {
+    await notifyAdmins({
+      type: 'INCIDENT_ESCALATED',
+      title: 'Incident Priority Escalated',
+      message: `"${incident.title}" escalated to ${incident.priorityLevel} (${incident.priorityScore}/100).`,
+      relatedIncidentId: incident._id,
+    });
+    emitIncidentEvent('incident:escalated', { incident, activity });
+  } else {
+    emitIncidentEvent('incident:updated', { incident, activity });
+  }
 
   return {
     incident,

@@ -8,16 +8,22 @@ import { ToastProvider } from './context/ToastContext.jsx';
 import { AppRoutes } from './App.jsx';
 import { setAuthToken } from './services/api.js';
 import * as adminService from './services/adminService.js';
+import * as analyticsService from './services/analyticsService.js';
+import * as assignmentService from './services/assignmentService.js';
 import * as authService from './services/authService.js';
 import * as healthService from './services/healthService.js';
 import * as incidentService from './services/incidentService.js';
 import * as intelligenceService from './services/intelligenceService.js';
+import * as notificationService from './services/notificationService.js';
 
 vi.mock('./services/healthService.js');
 vi.mock('./services/authService.js');
 vi.mock('./services/adminService.js');
+vi.mock('./services/analyticsService.js');
+vi.mock('./services/assignmentService.js');
 vi.mock('./services/incidentService.js');
 vi.mock('./services/intelligenceService.js');
+vi.mock('./services/notificationService.js');
 vi.mock('recharts', async () => {
   const actual = await vi.importActual('recharts');
   return {
@@ -37,6 +43,9 @@ vi.mock('./components/map/IncidentMap.jsx', () => ({
     </div>
   ),
   ReadOnlyIncidentMap: ({ address }) => <div data-testid="readonly-map">{address}</div>,
+  IncidentMarkersMap: ({ incidents }) => (
+    <div data-testid="markers-map">Markers: {incidents?.length || 0}</div>
+  ),
 }));
 
 const ROUTER_FUTURE = {
@@ -81,6 +90,10 @@ describe('Frontend Incident Reporting, Worker Portal, Admin Users & Analytics', 
     vi.mocked(intelligenceService.fetchWorkerRecommendations).mockResolvedValue({
       success: true,
       data: { recommendations: [], totalEligibleWorkers: 0 },
+    });
+    vi.mocked(notificationService.fetchNotifications).mockResolvedValue({
+      success: true,
+      data: { notifications: [], unreadCount: 0 },
     });
   });
 
@@ -331,20 +344,24 @@ describe('Frontend Incident Reporting, Worker Portal, Admin Users & Analytics', 
         },
       },
     });
-    vi.mocked(incidentService.fetchAssignedIncidents).mockResolvedValue({
+    vi.mocked(assignmentService.fetchMyAssignments).mockResolvedValue({
       success: true,
       data: {
-        incidents: [
+        assignments: [
           {
-            _id: 'inc-55',
-            title: 'Streetlight Repair #55',
-            description: 'Replace faulty ballast.',
-            category: 'Streetlight Failure',
+            _id: 'asg-55',
             status: 'ASSIGNED',
-            priorityLevel: 'MEDIUM',
-            priorityScore: 50,
-            slaDeadline: '2026-12-17T00:00:00.000Z',
-            location: { address: '55 Oak Blvd' },
+            incidentId: {
+              _id: 'inc-55',
+              title: 'Streetlight Repair #55',
+              description: 'Replace faulty ballast.',
+              category: 'Streetlight Failure',
+              status: 'ASSIGNED',
+              priorityLevel: 'MEDIUM',
+              priorityScore: 50,
+              slaDeadline: '2026-12-17T00:00:00.000Z',
+              location: { address: '55 Oak Blvd' },
+            },
           },
         ],
         counts: { total: 1, byStatus: { ASSIGNED: 1 } },
@@ -392,31 +409,62 @@ describe('Frontend Incident Reporting, Worker Portal, Admin Users & Analytics', 
         },
       },
     });
-    vi.mocked(incidentService.fetchIncidentAnalytics).mockResolvedValue({
+    vi.mocked(analyticsService.fetchAnalyticsOverview).mockResolvedValue({
       success: true,
       data: {
         summary: {
-          total: 4,
+          totalIncidents: 4,
           totalReports: 6,
           avgPriorityScore: 68,
-          openCount: 3,
-          resolvedCount: 1,
-          overdueCount: 0,
+          openIncidents: 3,
+          criticalIncidents: 1,
+          resolvedIncidents: 1,
+          overdueIncidents: 0,
+          avgResolutionHours: 6.5,
         },
-        byCategory: [{ category: 'Road Damage', count: 2 }],
+        byCategory: [{ category: 'Road Damage', count: 2, openCount: 1, resolvedCount: 1 }],
         byStatus: [{ status: 'SUBMITTED', count: 3 }],
         byPriority: [{ priority: 'HIGH', count: 2 }],
-        dailyTrend: [{ date: '2026-12-15', incidents: 4, reports: 6 }],
+        departmentPerformance: [
+          {
+            department: 'Road Damage',
+            totalIncidents: 2,
+            openIncidents: 1,
+            resolvedIncidents: 1,
+            overdueIncidents: 0,
+            resolutionRatePct: 50,
+            avgResolutionHours: 6.5,
+          },
+        ],
+        workerWorkload: [
+          {
+            workerId: 'w1',
+            fullName: 'Field Worker One',
+            activeAssignments: 1,
+            completedAssignments: 2,
+          },
+        ],
+      },
+    });
+    vi.mocked(analyticsService.fetchAnalyticsTrends).mockResolvedValue({
+      success: true,
+      data: {
+        granularity: 'daily',
+        series: [{ period: '2026-12-15', incidents: 4, reports: 6, resolved: 1, critical: 1 }],
       },
     });
 
     renderWithAuth(['/admin/analytics']);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Incident Analytics/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: /Incident & Operations Analytics/i })
+      ).toBeInTheDocument();
     });
     expect(screen.getByText('Incidents by Category')).toBeInTheDocument();
-    expect(screen.getByText('14-Day Activity Trend')).toBeInTheDocument();
+    expect(screen.getByText('Daily Report & Resolution Trends')).toBeInTheDocument();
+    expect(screen.getByText('Department Performance')).toBeInTheDocument();
+    expect(screen.getByText('Worker Workload')).toBeInTheDocument();
   });
 
   it('renders Admin duplicate suggestions, priority breakdown recalculation, and worker recommendations', async () => {

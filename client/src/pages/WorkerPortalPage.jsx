@@ -1,19 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, MapPin, RefreshCw, Wrench } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  MapPin,
+  RefreshCw,
+  Wrench,
+} from 'lucide-react';
 import { EmptyState } from '../components/common/EmptyState.jsx';
 import {
+  AssignmentStatusBadge,
   CategoryBadge,
-  IncidentStatusBadge,
   PriorityBadge,
 } from '../components/common/IncidentBadges.jsx';
 import { IncidentCardSkeleton } from '../components/common/Skeletons.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { fetchMyAssignments } from '../services/assignmentService.js';
 import { updateMyAvailability } from '../services/authService.js';
-import { fetchAssignedIncidents } from '../services/incidentService.js';
-import { INCIDENT_STATUSES, STATUS_LABELS } from '../utils/constants.js';
+import {
+  ASSIGNMENT_STATUS_LABELS,
+  ASSIGNMENT_STATUS_LIST,
+  ASSIGNMENT_STATUSES,
+} from '../utils/constants.js';
 import { formatDateShort } from '../utils/formatters.js';
 
 export function WorkerPortalPage() {
@@ -21,23 +32,23 @@ export function WorkerPortalPage() {
   const { showToast } = useToast();
   const { socket } = useSocket();
 
-  const [incidents, setIncidents] = useState([]);
+  const [assignments, setAssignments] = useState([]);
   const [counts, setCounts] = useState({ total: 0, byStatus: {} });
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [togglingAvailability, setTogglingAvailability] = useState(false);
 
-  const loadAssigned = useCallback(async () => {
+  const loadAssignments = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetchAssignedIncidents({ status: statusFilter, limit: 20 });
-      setIncidents(response.data?.incidents ?? []);
+      const response = await fetchMyAssignments({ status: statusFilter, limit: 25 });
+      setAssignments(response.data?.assignments ?? []);
       setCounts(response.data?.counts ?? { total: 0, byStatus: {} });
     } catch (err) {
       showToast({
         type: 'error',
-        title: 'Error loading work orders',
-        message: err.message || 'Unable to load assigned incidents.',
+        title: 'Error loading tasks',
+        message: err.message || 'Unable to load assigned tasks.',
       });
     } finally {
       setLoading(false);
@@ -45,19 +56,25 @@ export function WorkerPortalPage() {
   }, [statusFilter, showToast]);
 
   useEffect(() => {
-    loadAssigned();
-  }, [loadAssigned]);
+    loadAssignments();
+  }, [loadAssignments]);
 
   useEffect(() => {
     if (!socket) return undefined;
-    const handleUpdate = () => loadAssigned();
-    socket.on('incident:assigned', handleUpdate);
-    socket.on('incident:updated', handleUpdate);
+    const handleLive = () => loadAssignments();
+    socket.on('incident:assigned', handleLive);
+    socket.on('incident:updated', handleLive);
+    socket.on('incident:escalated', handleLive);
+    socket.on('dashboard:refresh', handleLive);
+    socket.on('connect', handleLive);
     return () => {
-      socket.off('incident:assigned', handleUpdate);
-      socket.off('incident:updated', handleUpdate);
+      socket.off('incident:assigned', handleLive);
+      socket.off('incident:updated', handleLive);
+      socket.off('incident:escalated', handleLive);
+      socket.off('dashboard:refresh', handleLive);
+      socket.off('connect', handleLive);
     };
-  }, [socket, loadAssigned]);
+  }, [socket, loadAssignments]);
 
   const handleToggleAvailability = async () => {
     setTogglingAvailability(true);
@@ -84,6 +101,11 @@ export function WorkerPortalPage() {
     }
   };
 
+  const pendingCount = counts.byStatus?.[ASSIGNMENT_STATUSES.ASSIGNED] || 0;
+  const acceptedCount = counts.byStatus?.[ASSIGNMENT_STATUSES.ACCEPTED] || 0;
+  const inProgressCount = counts.byStatus?.[ASSIGNMENT_STATUSES.IN_PROGRESS] || 0;
+  const completedCount = counts.byStatus?.[ASSIGNMENT_STATUSES.COMPLETED] || 0;
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
@@ -93,7 +115,7 @@ export function WorkerPortalPage() {
               <Wrench className="h-3.5 w-3.5" />
               {user.role}
             </span>
-            <h1 className="text-2xl font-bold text-slate-900">Field Worker Workspace</h1>
+            <h1 className="text-2xl font-bold text-slate-900">Field Worker Dashboard</h1>
             <p className="text-sm text-slate-600">
               Signed in as <span className="font-semibold text-slate-900">{user.fullName}</span> (
               {user.email}).
@@ -115,7 +137,7 @@ export function WorkerPortalPage() {
             </button>
             <button
               type="button"
-              onClick={loadAssigned}
+              onClick={loadAssignments}
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
@@ -146,52 +168,54 @@ export function WorkerPortalPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      {/* Task Counts */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Assigned Queue
+            Total Tasks
           </p>
-          <p className="mt-2 text-2xl font-bold text-violet-600">
-            {counts.byStatus?.ASSIGNED || 0}
-          </p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{counts.total ?? 0}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Pending
+          </p>
+          <p className="mt-2 text-2xl font-bold text-sky-600">{pendingCount}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Accepted
+          </p>
+          <p className="mt-2 text-2xl font-bold text-indigo-600">{acceptedCount}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             In Progress
           </p>
-          <p className="mt-2 text-2xl font-bold text-amber-600">
-            {counts.byStatus?.IN_PROGRESS || 0}
-          </p>
+          <p className="mt-2 text-2xl font-bold text-amber-600">{inProgressCount}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Resolved
+            Completed
           </p>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">
-            {(counts.byStatus?.RESOLVED || 0) + (counts.byStatus?.CLOSED || 0)}
-          </p>
+          <p className="mt-2 text-2xl font-bold text-emerald-600">{completedCount}</p>
         </div>
       </section>
 
-      <section className="flex items-center justify-between">
+      <section className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-slate-900">
-          Assigned Work Orders ({counts.total ?? 0})
+          Assigned Tasks ({assignments.length})
         </h2>
         <select
-          aria-label="Filter work orders by status"
+          aria-label="Filter tasks by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
         >
-          <option value="">All Assigned</option>
-          {[
-            INCIDENT_STATUSES.ASSIGNED,
-            INCIDENT_STATUSES.IN_PROGRESS,
-            INCIDENT_STATUSES.RESOLVED,
-            INCIDENT_STATUSES.CLOSED,
-          ].map((status) => (
+          <option value="">All Tasks</option>
+          {ASSIGNMENT_STATUS_LIST.map((status) => (
             <option key={status} value={status}>
-              {STATUS_LABELS[status]}
+              {ASSIGNMENT_STATUS_LABELS[status]}
             </option>
           ))}
         </select>
@@ -199,40 +223,85 @@ export function WorkerPortalPage() {
 
       {loading ? (
         <IncidentCardSkeleton count={3} />
-      ) : incidents.length === 0 ? (
+      ) : assignments.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title="No work orders assigned"
-          description="When a department administrator dispatches an incident to you, it will appear here."
+          title="No assigned tasks"
+          description="When a department administrator assigns an incident to you, it will appear here in real time."
         />
       ) : (
         <div className="space-y-4">
-          {incidents.map((incident) => (
-            <Link
-              key={incident._id}
-              to={`/worker/incidents/${incident._id}`}
-              className="block rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CategoryBadge category={incident.category} />
-                    <PriorityBadge level={incident.priorityLevel} score={incident.priorityScore} />
+          {assignments.map((assignment) => {
+            const inc = assignment.incidentId || {};
+            const hasCoords =
+              typeof inc.location?.latitude === 'number' &&
+              typeof inc.location?.longitude === 'number';
+            const directionsUrl = hasCoords
+              ? `https://www.google.com/maps/dir/?api=1&destination=${inc.location.latitude},${inc.location.longitude}`
+              : null;
+
+            return (
+              <div
+                key={assignment._id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-300"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {inc.category ? <CategoryBadge category={inc.category} /> : null}
+                      {inc.priorityLevel ? (
+                        <PriorityBadge level={inc.priorityLevel} score={inc.priorityScore} />
+                      ) : null}
+                    </div>
+                    <Link
+                      to={`/worker/tasks/${assignment._id}`}
+                      className="block text-base font-semibold text-slate-900 hover:text-indigo-600"
+                    >
+                      {inc.title || 'Assigned Incident'}
+                    </Link>
                   </div>
-                  <h3 className="text-base font-semibold text-slate-900">{incident.title}</h3>
+                  <AssignmentStatusBadge status={assignment.status} />
                 </div>
-                <IncidentStatusBadge status={incident.status} />
+
+                {inc.description ? (
+                  <p className="mt-2 line-clamp-2 text-sm text-slate-600">{inc.description}</p>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                      {inc.location?.address || 'Location unavailable'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      SLA: {formatDateShort(inc.slaDeadline)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {directionsUrl ? (
+                      <a
+                        href={directionsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-indigo-600"
+                      >
+                        Directions
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null}
+                    <Link
+                      to={`/worker/tasks/${assignment._id}`}
+                      className="rounded-lg bg-indigo-50 px-3 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      Open Task
+                    </Link>
+                  </div>
+                </div>
               </div>
-              <p className="mt-2 line-clamp-2 text-sm text-slate-600">{incident.description}</p>
-              <div className="mt-3 flex flex-wrap gap-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                  {incident.location?.address}
-                </span>
-                <span>SLA: {formatDateShort(incident.slaDeadline)}</span>
-              </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

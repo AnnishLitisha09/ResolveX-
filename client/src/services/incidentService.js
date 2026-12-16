@@ -41,6 +41,13 @@ export async function fetchIncidentAnalytics() {
   return response.data;
 }
 
+export async function fetchMapIncidents(params = {}) {
+  const response = await api.get('/incidents/map', {
+    params: cleanQueryParams(params),
+  });
+  return response.data;
+}
+
 export async function fetchIncidentById(incidentId) {
   const response = await api.get(`/incidents/${incidentId}`);
   return response.data;

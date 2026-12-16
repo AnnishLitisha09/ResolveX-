@@ -4,6 +4,7 @@ import {
   createIncidentWithReport,
   getIncidentAnalytics,
   getIncidentDetails,
+  getMapIncidents,
   listAllIncidentsForAdmin,
   listCitizenIncidents,
   listWorkerIncidents,
@@ -59,6 +60,15 @@ export const getAnalytics = asyncHandler(async (_req, res) => {
   const result = await getIncidentAnalytics();
 
   res.status(200).json(new ApiResponse(200, result, 'Incident analytics retrieved successfully'));
+});
+
+export const getMap = asyncHandler(async (req, res) => {
+  const result = await getMapIncidents({
+    requester: req.user,
+    query: req.query,
+  });
+
+  res.status(200).json(new ApiResponse(200, result, 'Map incidents retrieved successfully'));
 });
 
 export const getIncidentById = asyncHandler(async (req, res) => {

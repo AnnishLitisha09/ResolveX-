@@ -2,10 +2,12 @@ import { NavLink } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  Clock,
   FilePlus2,
   FolderKanban,
   Home,
   LayoutDashboard,
+  MapPin,
   Users,
   Wrench,
   X,
@@ -18,6 +20,7 @@ function getSidebarItems(role) {
     return [
       { to: '/citizen', label: 'My Incidents', icon: FolderKanban, end: true },
       { to: '/citizen/report', label: 'Report Incident', icon: FilePlus2, end: true },
+      { to: '/citizen/map', label: 'Incident Map', icon: MapPin, end: true },
       { to: '/', label: 'Platform Overview', icon: Home, end: true },
       { to: '/system-status', label: 'System Health', icon: Activity, end: true },
     ];
@@ -26,7 +29,9 @@ function getSidebarItems(role) {
   if (role === ROLES.DEPARTMENT_ADMIN) {
     return [
       { to: '/admin', label: 'Incident Management', icon: LayoutDashboard, end: true },
+      { to: '/admin/sla', label: 'SLA & Escalations', icon: Clock, end: true },
       { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, end: true },
+      { to: '/admin/map', label: 'Incident Map', icon: MapPin, end: true },
       { to: '/admin/users', label: 'User Directory', icon: Users, end: true },
       { to: '/', label: 'Platform Overview', icon: Home, end: true },
       { to: '/system-status', label: 'System Health', icon: Activity, end: true },
@@ -36,6 +41,7 @@ function getSidebarItems(role) {
   if (role === ROLES.FIELD_WORKER) {
     return [
       { to: '/worker', label: 'Assigned Work Orders', icon: Wrench, end: true },
+      { to: '/worker/map', label: 'Assigned Map', icon: MapPin, end: true },
       { to: '/', label: 'Platform Overview', icon: Home, end: true },
       { to: '/system-status', label: 'System Health', icon: Activity, end: true },
     ];

@@ -3,3 +3,8 @@ export { RevokedToken } from './RevokedToken.model.js';
 export { Incident } from './Incident.model.js';
 export { Report } from './Report.model.js';
 export { IncidentActivity } from './IncidentActivity.model.js';
+export { Assignment } from './Assignment.model.js';
+export { Notification } from './Notification.model.js';
+export { SlaPolicy } from './SlaPolicy.model.js';
+export { IncidentSla } from './IncidentSla.model.js';
+export { EscalationRecord } from './EscalationRecord.model.js';

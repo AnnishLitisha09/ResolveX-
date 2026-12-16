@@ -81,6 +81,24 @@ export const PRIORITY_LEVEL_LIST = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 export const IMPACT_LEVEL_LIST = ['LOW', 'MODERATE', 'HIGH', 'SEVERE'];
 export const RISK_LEVEL_LIST = ['LOW', 'MODERATE', 'HIGH', 'IMMEDIATE'];
 
+export const ASSIGNMENT_STATUSES = Object.freeze({
+  ASSIGNED: 'ASSIGNED',
+  ACCEPTED: 'ACCEPTED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  REJECTED: 'REJECTED',
+});
+
+export const ASSIGNMENT_STATUS_LIST = Object.values(ASSIGNMENT_STATUSES);
+
+export const ASSIGNMENT_STATUS_LABELS = Object.freeze({
+  ASSIGNED: 'Pending Acceptance',
+  ACCEPTED: 'Accepted',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  REJECTED: 'Rejected',
+});
+
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGES_PER_INCIDENT = 5;

@@ -8,6 +8,7 @@ import {
   getAnalytics,
   getAssignedIncidents,
   getIncidentById,
+  getMap,
   getMyIncidents,
   postAdminNote,
   workerUpdateStatus,
@@ -24,6 +25,7 @@ import {
   updateIncidentStatusSchema,
   workerStatusUpdateSchema,
 } from '../validators/incident.validator.js';
+import { mapIncidentsQuerySchema } from '../validators/slaAndAnalytics.validator.js';
 
 const router = Router();
 
@@ -52,6 +54,13 @@ router.get(
 );
 
 router.get('/analytics', authorize(ROLES.DEPARTMENT_ADMIN), getAnalytics);
+
+router.get(
+  '/map',
+  authorize(ROLES.CITIZEN, ROLES.DEPARTMENT_ADMIN, ROLES.FIELD_WORKER),
+  validate(mapIncidentsQuerySchema),
+  getMap
+);
 
 router.get(
   '/',

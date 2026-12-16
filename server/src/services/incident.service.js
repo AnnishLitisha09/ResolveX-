@@ -11,9 +11,14 @@ import { Report } from '../models/Report.model.js';
 import { User } from '../models/User.model.js';
 import { emitIncidentEvent } from '../sockets/index.js';
 import { ApiError } from '../utils/ApiError.js';
+import { createAssignment } from './assignment.service.js';
 import { uploadIncidentEvidence } from './cloudinary.service.js';
 import { findDuplicateSuggestionsForIncident } from './intelligence/duplicateDetection.service.js';
 import { evaluateIncidentPriority } from './intelligence/priorityScoring.service.js';
+import { createAndEmitNotification, notifyAdmins } from './notification.service.js';
+import { IncidentSla } from '../models/IncidentSla.model.js';
+import { hasValidCoordinates } from '../utils/geo.util.js';
+import { markIncidentResponded, syncIncidentSla } from './sla.service.js';
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -141,6 +146,15 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
       findDuplicateSuggestionsForIncident(incident._id),
     ]);
 
+    await syncIncidentSla(incident);
+
+    await notifyAdmins({
+      type: 'INCIDENT_SUBMITTED',
+      title: 'New Incident Submitted',
+      message: `${incident.category}: "${incident.title}" (${incident.priorityLevel})`,
+      relatedIncidentId: incident._id,
+    });
+
     emitIncidentEvent('incident:created', {
       incident,
       activity,
@@ -156,6 +170,7 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
   } catch (error) {
     await Promise.allSettled([
       Incident.deleteOne({ _id: incident._id }),
+      IncidentSla.deleteOne({ incidentId: incident._id }),
       Report.deleteMany({ incidentId: incident._id }),
       IncidentActivity.deleteMany({ incidentId: incident._id }),
     ]);
@@ -340,6 +355,10 @@ export async function updateIncidentStatus({ incidentId, status: nextStatus, not
   incident.priorityBreakdown = updatedPriority.priorityBreakdown;
 
   await incident.save();
+  await syncIncidentSla(incident);
+  if (nextStatus !== INCIDENT_STATUSES.SUBMITTED) {
+    await markIncidentResponded(incident._id);
+  }
 
   const activity = await IncidentActivity.create({
     incidentId: incident._id,
@@ -355,6 +374,14 @@ export async function updateIncidentStatus({ incidentId, status: nextStatus, not
   await incident.populate('citizenId', 'fullName email phone role');
   await incident.populate('assignedWorkerId', 'fullName email phone skills isAvailable');
 
+  await createAndEmitNotification({
+    recipientId: incident.citizenId?._id || incident.citizenId,
+    type: 'INCIDENT_UPDATED',
+    title: 'Incident Status Updated',
+    message: `Your report "${incident.title}" moved from ${previousStatus} to ${nextStatus}.`,
+    relatedIncidentId: incident._id,
+  });
+
   emitIncidentEvent('incident:updated', { incident, activity });
 
   return {
@@ -365,53 +392,15 @@ export async function updateIncidentStatus({ incidentId, status: nextStatus, not
 }
 
 export async function assignWorkerToIncident({ incidentId, workerId, note = '', adminUser }) {
-  const [incident, worker] = await Promise.all([
-    Incident.findById(incidentId),
-    User.findById(workerId),
-  ]);
-
-  if (!incident) {
-    throw new ApiError(404, 'Incident not found');
-  }
-  if (!worker || worker.role !== ROLES.FIELD_WORKER || !worker.isActive) {
-    throw new ApiError(400, 'Selected user must be an active FIELD_WORKER');
-  }
-  if (
-    [INCIDENT_STATUSES.CLOSED, INCIDENT_STATUSES.REJECTED].includes(incident.status)
-  ) {
-    throw new ApiError(400, `Cannot assign a field worker to a ${incident.status} incident`);
-  }
-
-  const previousStatus = incident.status;
-  incident.assignedWorkerId = worker._id;
-
-  if (
-    incident.status === INCIDENT_STATUSES.SUBMITTED ||
-    incident.status === INCIDENT_STATUSES.UNDER_REVIEW
-  ) {
-    incident.status = INCIDENT_STATUSES.ASSIGNED;
-  }
-
-  await incident.save();
-
-  const activity = await IncidentActivity.create({
-    incidentId: incident._id,
-    actorId: adminUser._id,
-    actorRole: adminUser.role,
-    actionType: 'WORKER_ASSIGNED',
-    fromStatus: previousStatus,
-    toStatus: incident.status,
-    note:
-      note.trim() || `Assigned field worker ${worker.fullName} (${worker.email}) to incident.`,
+  const { assignment, incident, activity } = await createAssignment({
+    incidentId,
+    workerId,
+    notes: note,
+    adminUser,
   });
 
-  await activity.populate('actorId', 'fullName email role');
-  await incident.populate('citizenId', 'fullName email phone role');
-  await incident.populate('assignedWorkerId', 'fullName email phone skills isAvailable');
-
-  emitIncidentEvent('incident:assigned', { incident, activity });
-
   return {
+    assignment,
     incident,
     activity,
     allowedTransitions: ALLOWED_STATUS_TRANSITIONS[incident.status] || [],
@@ -460,6 +449,8 @@ export async function updateWorkerIncidentStatus({
   }
 
   await incident.save();
+  await syncIncidentSla(incident);
+  await markIncidentResponded(incident._id);
 
   const actionType =
     nextStatus === INCIDENT_STATUSES.RESOLVED ? 'WORKER_RESOLVED' : 'STATUS_CHANGED';
@@ -609,5 +600,86 @@ export async function getIncidentAnalytics() {
       incidents: item.incidents,
       reports: item.reports,
     })),
+  };
+}
+
+/**
+ * Returns incidents that have strictly valid geographic coordinates for map plotting.
+ * Any summary counts returned alongside markers represent basic aggregations of
+ * existing reported incidents, not predictive heatmaps.
+ */
+export async function getMapIncidents({ requester, query = {} } = {}) {
+  const baseFilter = {
+    'location.latitude': { $type: 'number', $gte: -90, $lte: 90 },
+    'location.longitude': { $type: 'number', $gte: -180, $lte: 180 },
+  };
+
+  if (query.category) baseFilter.category = query.category;
+  if (query.priority) baseFilter.priorityLevel = query.priority;
+  if (query.status) baseFilter.status = query.status;
+  if (query.overdueOnly) {
+    baseFilter.isOverdue = true;
+    baseFilter.status = { $in: OPEN_INCIDENT_STATUSES };
+  }
+
+  let scopedFilter = baseFilter;
+  if (requester.role === ROLES.CITIZEN) {
+    const reportedIds = await Report.distinct('incidentId', { citizenId: requester._id });
+    scopedFilter = {
+      $and: [
+        baseFilter,
+        { $or: [{ citizenId: requester._id }, { _id: { $in: reportedIds } }] },
+      ],
+    };
+  } else if (requester.role === ROLES.FIELD_WORKER) {
+    scopedFilter = {
+      $and: [baseFilter, { assignedWorkerId: requester._id }],
+    };
+  }
+
+  const limit = Math.min(Math.max(Number(query.limit) || 200, 1), 500);
+
+  const [candidates, totalUnfilteredInScope] = await Promise.all([
+    Incident.find(scopedFilter)
+      .select(
+        '_id title category status priorityLevel priorityScore isOverdue escalationLevel reportCount slaDeadline location createdAt'
+      )
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean(),
+    Incident.countDocuments(
+      requester.role === ROLES.CITIZEN
+        ? { citizenId: requester._id }
+        : requester.role === ROLES.FIELD_WORKER
+          ? { assignedWorkerId: requester._id }
+          : {}
+    ),
+  ]);
+
+  const incidents = candidates.filter((item) => hasValidCoordinates(item.location));
+
+  const densityByCategory = {};
+  const densityByPriority = {};
+  for (const item of incidents) {
+    densityByCategory[item.category] = (densityByCategory[item.category] || 0) + 1;
+    densityByPriority[item.priorityLevel] = (densityByPriority[item.priorityLevel] || 0) + 1;
+  }
+
+  return {
+    incidents,
+    summary: {
+      plottedCount: incidents.length,
+      excludedWithoutValidCoordinates: Math.max(0, totalUnfilteredInScope - incidents.length),
+      densityAggregationLabel:
+        'Basic aggregation of existing reported incidents by category and priority (non-predictive).',
+      byCategory: Object.entries(densityByCategory).map(([category, count]) => ({
+        category,
+        count,
+      })),
+      byPriority: Object.entries(densityByPriority).map(([priority, count]) => ({
+        priority,
+        count,
+      })),
+    },
   };
 }

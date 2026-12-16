@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -24,7 +25,6 @@
     "mongoose": "^8.9.5",
     "morgan": "^1.10.0",
     "multer": "^2.5.0",
-    "resolvex": "file:..",
     "socket.io": "^4.8.1",
     "zod": "^3.24.1"
   },

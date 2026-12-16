@@ -120,22 +120,31 @@ export function IncidentDetailPage() {
     socket.emit('incident:join', id);
 
     const handleLiveUpdate = (payload) => {
-      if (payload?.incident?._id === id) {
+      if (payload?.incident?._id === id || payload?.incidentId === id) {
         loadDetail();
       }
     };
 
+    const handleReconnect = () => {
+      socket.emit('incident:join', id);
+      loadDetail();
+    };
+
     socket.on('incident:updated', handleLiveUpdate);
     socket.on('incident:assigned', handleLiveUpdate);
+    socket.on('incident:escalated', handleLiveUpdate);
     socket.on('incident:activity', handleLiveUpdate);
-    socket.on('incident:consolidated', handleLiveUpdate);
+    socket.on('dashboard:refresh', handleLiveUpdate);
+    socket.on('connect', handleReconnect);
 
     return () => {
       socket.emit('incident:leave', id);
       socket.off('incident:updated', handleLiveUpdate);
       socket.off('incident:assigned', handleLiveUpdate);
+      socket.off('incident:escalated', handleLiveUpdate);
       socket.off('incident:activity', handleLiveUpdate);
-      socket.off('incident:consolidated', handleLiveUpdate);
+      socket.off('dashboard:refresh', handleLiveUpdate);
+      socket.off('connect', handleReconnect);
     };
   }, [socket, id, loadDetail]);
 

@@ -3,6 +3,7 @@ import { LogOut, Menu, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getRoleHomePath } from '../utils/constants.js';
+import { NotificationBell } from './notifications/NotificationBell.jsx';
 import { StatusBadge } from './StatusBadge.jsx';
 
 export function Navbar({ onOpenSidebar }) {
@@ -82,6 +83,7 @@ export function Navbar({ onOpenSidebar }) {
 
         <div className="flex items-center gap-3">
           <StatusBadge status={badgeStatus} label={badgeLabel} />
+          <NotificationBell />
 
           {isAuthenticated ? (
             <div className="flex items-center gap-2.5 border-l border-slate-200 pl-3">

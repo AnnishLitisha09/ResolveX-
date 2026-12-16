@@ -159,6 +159,17 @@ const incidentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    isOverdue: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    escalationLevel: {
+      type: Number,
+      min: 0,
+      default: 0,
+      index: true,
+    },
     assignedWorkerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

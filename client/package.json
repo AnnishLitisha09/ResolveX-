@@ -20,7 +20,6 @@
     "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.28.1",
     "recharts": "^2.15.4",
-    "resolvex": "file:..",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
