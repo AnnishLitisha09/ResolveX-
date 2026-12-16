@@ -1,11 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, ShieldAlert } from 'lucide-react';
+import { LogOut, Menu, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getRoleHomePath } from '../utils/constants.js';
 import { StatusBadge } from './StatusBadge.jsx';
 
-export function Navbar() {
+export function Navbar({ onOpenSidebar }) {
   const { appName, health, healthLoading, healthError } = useApp();
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -40,8 +40,19 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3 sm:gap-6">
+          {isAuthenticated && onOpenSidebar ? (
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={onOpenSidebar}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          ) : null}
+
           <NavLink to="/" className="flex items-center gap-2.5 text-slate-900">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
               <ShieldAlert className="h-5 w-5" />
@@ -54,7 +65,7 @@ export function Navbar() {
             </div>
           </NavLink>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
             <NavLink to="/" end className={navLinkClass}>
               Overview
             </NavLink>

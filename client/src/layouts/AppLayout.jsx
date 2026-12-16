@@ -1,22 +1,36 @@
+import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../components/Navbar.jsx';
+import { Sidebar } from '../components/Sidebar.jsx';
 import { useApp } from '../context/AppContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export function AppLayout() {
   const { appName } = useApp();
+  const { isAuthenticated } = useAuth();
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Navbar />
+      <Navbar onOpenSidebar={() => setIsMobileSidebarOpen(true)} />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <Outlet />
-      </main>
+      <div className="flex flex-1">
+        {isAuthenticated ? (
+          <Sidebar
+            isMobileOpen={isMobileSidebarOpen}
+            onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          />
+        ) : null}
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+          <Outlet />
+        </main>
+      </div>
 
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <span>{appName} — Community Incident Intelligence &amp; Resolution Platform</span>
-          <span>Foundation Phase • API &amp; Workspace Ready</span>
+          <span>Incident Reporting &amp; Management Active</span>
         </div>
       </footer>
     </div>

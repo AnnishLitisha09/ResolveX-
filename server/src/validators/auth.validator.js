@@ -36,3 +36,9 @@ export const loginSchema = {
     password: z.string().min(1, 'Password is required'),
   }),
 };
+
+export const updateAvailabilitySchema = {
+  body: z.object({
+    isAvailable: z.boolean(),
+  }),
+};

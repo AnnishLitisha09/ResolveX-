@@ -69,3 +69,17 @@ export async function logoutUser({ jti, exp, userId }) {
     { upsert: true }
   );
 }
+
+export async function updateWorkerAvailability({ userId, isAvailable }) {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { isAvailable } },
+    { new: true }
+  );
+
+  if (!user) {
+    throw new ApiError(404, 'User not found');
+  }
+
+  return user.toSafeJSON();
+}

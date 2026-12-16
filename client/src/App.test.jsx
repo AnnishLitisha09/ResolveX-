@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from './context/AppContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
 import { AppRoutes } from './App.jsx';
 import * as healthService from './services/healthService.js';
 
@@ -33,6 +34,20 @@ const MOCK_HEALTH_RESPONSE = {
   },
 };
 
+function renderRoute(initialEntries = ['/']) {
+  return render(
+    <AppProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries} future={ROUTER_FUTURE}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </AppProvider>
+  );
+}
+
 describe('ResolveX Frontend Foundation', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -41,15 +56,7 @@ describe('ResolveX Frontend Foundation', () => {
   it('renders AppLayout, product roles, and live API health status', async () => {
     vi.mocked(healthService.fetchHealthStatus).mockResolvedValue(MOCK_HEALTH_RESPONSE);
 
-    render(
-      <AppProvider>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/']} future={ROUTER_FUTURE}>
-            <AppRoutes />
-          </MemoryRouter>
-        </AuthProvider>
-      </AppProvider>
-    );
+    renderRoute(['/']);
 
     expect(screen.getByRole('heading', { name: /ResolveX/i })).toBeInTheDocument();
     expect(screen.getByText('CITIZEN')).toBeInTheDocument();
@@ -65,15 +72,7 @@ describe('ResolveX Frontend Foundation', () => {
   it('renders SystemStatusPage diagnostics for /system-status', async () => {
     vi.mocked(healthService.fetchHealthStatus).mockResolvedValue(MOCK_HEALTH_RESPONSE);
 
-    render(
-      <AppProvider>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/system-status']} future={ROUTER_FUTURE}>
-            <AppRoutes />
-          </MemoryRouter>
-        </AuthProvider>
-      </AppProvider>
-    );
+    renderRoute(['/system-status']);
 
     expect(screen.getByRole('heading', { name: /System Health/i })).toBeInTheDocument();
     await waitFor(() => {
@@ -84,15 +83,7 @@ describe('ResolveX Frontend Foundation', () => {
   it('renders NotFoundPage for unknown routes', async () => {
     vi.mocked(healthService.fetchHealthStatus).mockResolvedValue(MOCK_HEALTH_RESPONSE);
 
-    render(
-      <AppProvider>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/unknown-path']} future={ROUTER_FUTURE}>
-            <AppRoutes />
-          </MemoryRouter>
-        </AuthProvider>
-      </AppProvider>
-    );
+    renderRoute(['/unknown-path']);
 
     expect(screen.getByRole('heading', { name: /Page not found/i })).toBeInTheDocument();
     await waitFor(() => {

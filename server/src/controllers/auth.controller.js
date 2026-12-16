@@ -1,4 +1,9 @@
-import { loginUser, logoutUser, registerCitizen } from '../services/auth.service.js';
+import {
+  loginUser,
+  logoutUser,
+  registerCitizen,
+  updateWorkerAvailability,
+} from '../services/auth.service.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -26,4 +31,15 @@ export const logout = asyncHandler(async (req, res) => {
   });
 
   res.status(200).json(new ApiResponse(200, null, 'Logged out successfully'));
+});
+
+export const setMyAvailability = asyncHandler(async (req, res) => {
+  const user = await updateWorkerAvailability({
+    userId: req.user._id,
+    isAvailable: req.body.isAvailable,
+  });
+
+  res
+    .status(200)
+    .json(new ApiResponse(200, { user }, 'Availability status updated successfully'));
 });

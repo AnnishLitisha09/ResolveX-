@@ -3,15 +3,16 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from './context/AppContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
 import { AppRoutes } from './App.jsx';
 import { setAuthToken } from './services/api.js';
-import * as adminService from './services/adminService.js';
 import * as authService from './services/authService.js';
 import * as healthService from './services/healthService.js';
+import * as incidentService from './services/incidentService.js';
 
 vi.mock('./services/healthService.js');
 vi.mock('./services/authService.js');
-vi.mock('./services/adminService.js');
+vi.mock('./services/incidentService.js');
 
 const ROUTER_FUTURE = {
   v7_startTransition: true,
@@ -21,11 +22,13 @@ const ROUTER_FUTURE = {
 function renderWithProviders(initialEntries = ['/']) {
   return render(
     <AppProvider>
-      <AuthProvider>
-        <MemoryRouter initialEntries={initialEntries} future={ROUTER_FUTURE}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries} future={ROUTER_FUTURE}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
     </AppProvider>
   );
 }
@@ -39,6 +42,14 @@ describe('Frontend Authentication & Role-Based Routing', () => {
       success: true,
       statusCode: 200,
       data: { status: 'ok', database: { state: 'connected' } },
+    });
+    vi.mocked(incidentService.fetchMyIncidents).mockResolvedValue({
+      success: true,
+      data: { incidents: [], counts: { total: 0, byStatus: {} }, pagination: { page: 1, totalPages: 1, total: 0 } },
+    });
+    vi.mocked(incidentService.fetchAllIncidents).mockResolvedValue({
+      success: true,
+      data: { incidents: [], counts: { total: 0, byStatus: {}, byPriority: {} }, pagination: { page: 1, totalPages: 1, total: 0 } },
     });
   });
 
@@ -82,12 +93,12 @@ describe('Frontend Authentication & Role-Based Routing', () => {
     fireEvent.click(screen.getByRole('button', { name: /Create Citizen Account/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Citizen Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /My Incident Reports/i })).toBeInTheDocument();
     });
     expect(screen.getAllByText('Alice Citizen').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('logs in DEPARTMENT_ADMIN, redirects to /admin, and loads users', async () => {
+  it('logs in DEPARTMENT_ADMIN, redirects to /admin, and loads incidents', async () => {
     vi.mocked(authService.loginUser).mockResolvedValue({
       success: true,
       data: {
@@ -99,21 +110,6 @@ describe('Frontend Authentication & Role-Based Routing', () => {
           role: 'DEPARTMENT_ADMIN',
           isActive: true,
         },
-      },
-    });
-    vi.mocked(adminService.fetchUsers).mockResolvedValue({
-      success: true,
-      data: {
-        total: 1,
-        users: [
-          {
-            _id: 'a1',
-            fullName: 'Chief Admin',
-            email: 'admin@resolvex.test',
-            role: 'DEPARTMENT_ADMIN',
-            isActive: true,
-          },
-        ],
       },
     });
 
@@ -129,10 +125,10 @@ describe('Frontend Authentication & Role-Based Routing', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Department Admin Workspace/i })
+        screen.getByRole('heading', { name: /Incident Management Console/i })
       ).toBeInTheDocument();
     });
-    expect(screen.getByText('Registered Accounts (1)')).toBeInTheDocument();
+    expect(screen.getByText('Incidents (0)')).toBeInTheDocument();
   });
 
   it('blocks CITIZEN from accessing /admin and supports logout', async () => {

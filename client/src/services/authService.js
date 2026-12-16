@@ -19,3 +19,8 @@ export async function logoutUser() {
   const response = await api.post('/auth/logout');
   return response.data;
 }
+
+export async function updateMyAvailability(isAvailable) {
+  const response = await api.patch('/auth/me/availability', { isAvailable });
+  return response.data;
+}

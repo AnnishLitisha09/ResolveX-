@@ -2,13 +2,19 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute.jsx';
 import { AppProvider } from './context/AppContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { SocketProvider } from './context/SocketContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
 import { AppLayout } from './layouts/AppLayout.jsx';
+import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage.jsx';
 import { AdminPortalPage } from './pages/AdminPortalPage.jsx';
+import { AdminUsersPage } from './pages/AdminUsersPage.jsx';
 import { CitizenPortalPage } from './pages/CitizenPortalPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { IncidentDetailPage } from './pages/IncidentDetailPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
+import { ReportIncidentPage } from './pages/ReportIncidentPage.jsx';
 import { SystemStatusPage } from './pages/SystemStatusPage.jsx';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.jsx';
 import { WorkerPortalPage } from './pages/WorkerPortalPage.jsx';
@@ -29,14 +35,20 @@ export function AppRoutes() {
 
         <Route element={<ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />}>
           <Route path="citizen" element={<CitizenPortalPage />} />
+          <Route path="citizen/report" element={<ReportIncidentPage />} />
+          <Route path="citizen/incidents/:id" element={<IncidentDetailPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={[ROLES.DEPARTMENT_ADMIN]} />}>
           <Route path="admin" element={<AdminPortalPage />} />
+          <Route path="admin/analytics" element={<AdminAnalyticsPage />} />
+          <Route path="admin/users" element={<AdminUsersPage />} />
+          <Route path="admin/incidents/:id" element={<IncidentDetailPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={[ROLES.FIELD_WORKER]} />}>
           <Route path="worker" element={<WorkerPortalPage />} />
+          <Route path="worker/incidents/:id" element={<IncidentDetailPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
@@ -48,16 +60,20 @@ export function AppRoutes() {
 export default function App() {
   return (
     <AppProvider>
-      <AuthProvider>
-        <BrowserRouter
-          future={{
-            v7_startTransition: true,
-            v7_relativeSplatPath: true,
-          }}
-        >
-          <AppRoutes />
-        </BrowserRouter>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <SocketProvider>
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <AppRoutes />
+            </BrowserRouter>
+          </SocketProvider>
+        </AuthProvider>
+      </ToastProvider>
     </AppProvider>
   );
 }
