@@ -160,7 +160,7 @@ npm run dev
 
 | Role | Email | Password | Notes |
 | --- | --- | --- | --- |
-| `DEPARTMENT_ADMIN` | `admin@resolvex.local` (or `SEED_ADMIN_EMAIL`) | `AdminDemo123!` (or `SEED_ADMIN_PASSWORD`) | Full triage, SLA, analytics, and worker management |
+| `DEPARTMENT_ADMIN` | `demo.admin@resolvex.local` (plus `SEED_ADMIN_EMAIL`) | `AdminDemo123!` | Full triage, SLA, analytics, and worker management |
 | `CITIZEN` | `citizen.one@resolvex.local` (also `two`, `three`) | `CitizenDemo123!` | Linked reports on overdue Connaught pipeline incident |
 | `FIELD_WORKER` | `worker.roads@resolvex.local` | `WorkerDemo123!` | Skills: Road Damage, Drainage Problem (2 active tasks) |
 | `FIELD_WORKER` | `worker.water@resolvex.local` | `WorkerDemo123!` | Skills: Water Leakage, Drainage Problem (1 active task) |

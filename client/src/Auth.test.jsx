@@ -59,13 +59,14 @@ describe('Frontend Authentication & Role-Based Routing', () => {
     });
   });
 
-  it('redirects unauthenticated access to protected routes to /login', async () => {
+  it('redirects unauthenticated access to protected routes to /login without rendering the app navbar', async () => {
     renderWithProviders(['/admin']);
 
     expect(screen.getByRole('heading', { name: /Sign in to ResolveX/i })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('API Healthy')).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Back to Overview/i }).length).toBeGreaterThanOrEqual(
+      1
+    );
   });
 
   it('registers a citizen and redirects to /citizen', async () => {
@@ -84,6 +85,8 @@ describe('Frontend Authentication & Role-Based Routing', () => {
     });
 
     renderWithProviders(['/register']);
+
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Alice Citizen' } });
     fireEvent.change(screen.getByLabelText(/Email Address/i), {
@@ -209,5 +212,17 @@ describe('Frontend Authentication & Role-Based Routing', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password');
     });
+  });
+
+  it('fills mock admin and citizen credentials via dev quick-fill buttons', () => {
+    renderWithProviders(['/login']);
+
+    fireEvent.click(screen.getByRole('button', { name: /Demo Admin/i }));
+    expect(screen.getByLabelText(/Email Address/i)).toHaveValue('demo.admin@resolvex.local');
+    expect(screen.getByLabelText(/Password/i)).toHaveValue('AdminDemo123!');
+
+    fireEvent.click(screen.getByRole('button', { name: /Demo Citizen/i }));
+    expect(screen.getByLabelText(/Email Address/i)).toHaveValue('citizen.one@resolvex.local');
+    expect(screen.getByLabelText(/Password/i)).toHaveValue('CitizenDemo123!');
   });
 });

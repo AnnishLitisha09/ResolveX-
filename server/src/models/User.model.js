@@ -35,15 +35,29 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      validate: {
+        validator(value) {
+          if (!value) return true;
+          return /^\+?[0-9\s\-()]{7,20}$/.test(value);
+        },
+        message: 'Phone number must contain 7 to 20 valid digits/formatting characters',
+      },
     },
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Department',
       default: null,
+      index: true,
     },
     skills: {
       type: [String],
       default: [],
+      validate: {
+        validator(arr) {
+          return Array.isArray(arr) && arr.length <= 10;
+        },
+        message: 'A worker can have at most 10 skills',
+      },
     },
     baseLocation: {
       address: { type: String, trim: true, default: '' },
@@ -77,6 +91,27 @@ const userSchema = new mongoose.Schema(
     },
   }
 );
+
+userSchema.index({ role: 1, isActive: 1, isAvailable: 1 });
+userSchema.index({ departmentId: 1, role: 1 });
+
+userSchema.pre('validate', function deduplicateSkills(next) {
+  if (Array.isArray(this.skills) && this.skills.length > 0) {
+    const seen = new Set();
+    const cleaned = [];
+    for (const raw of this.skills) {
+      if (typeof raw !== 'string') continue;
+      const trimmed = raw.trim();
+      const key = trimmed.toLowerCase();
+      if (trimmed && !seen.has(key)) {
+        seen.add(key);
+        cleaned.push(trimmed);
+      }
+    }
+    this.skills = cleaned;
+  }
+  next();
+});
 
 userSchema.methods.toSafeJSON = function toSafeJSON() {
   return this.toJSON();

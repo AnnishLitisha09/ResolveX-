@@ -13,7 +13,36 @@ export const DUPLICATE_DETECTION_CONFIG = Object.freeze({
     time: 0.1,
   }),
   maxDistanceMeters: 1000,
-  maxTimeHours: 168, // 7 days
+  maxTimeHours: 168, // 7 days fallback
+  neutralGeoScore: 0.5, // Neutral score when coordinates are missing
+  categoryThresholds: Object.freeze({
+    'Public Safety': Object.freeze({ maxDistanceMeters: 300, maxTimeHours: 24 }),
+    'Water Leakage': Object.freeze({ maxDistanceMeters: 500, maxTimeHours: 72 }),
+    'Streetlight Failure': Object.freeze({ maxDistanceMeters: 200, maxTimeHours: 168 }),
+    'Road Damage': Object.freeze({ maxDistanceMeters: 500, maxTimeHours: 168 }),
+    'Drainage Problem': Object.freeze({ maxDistanceMeters: 500, maxTimeHours: 96 }),
+    'Garbage / Waste': Object.freeze({ maxDistanceMeters: 400, maxTimeHours: 72 }),
+    Other: Object.freeze({ maxDistanceMeters: 1000, maxTimeHours: 168 }),
+  }),
+  categorySimilarityMatrix: Object.freeze({
+    'Water Leakage': Object.freeze({ 'Drainage Problem': 0.7, Other: 0.1 }),
+    'Drainage Problem': Object.freeze({
+      'Water Leakage': 0.7,
+      'Road Damage': 0.3,
+      'Garbage / Waste': 0.2,
+    }),
+    'Road Damage': Object.freeze({
+      'Drainage Problem': 0.3,
+      'Streetlight Failure': 0.1,
+    }),
+    'Streetlight Failure': Object.freeze({
+      'Public Safety': 0.4,
+      'Road Damage': 0.1,
+    }),
+    'Public Safety': Object.freeze({ 'Streetlight Failure': 0.4 }),
+    'Garbage / Waste': Object.freeze({ 'Drainage Problem': 0.2, Other: 0.15 }),
+    Other: Object.freeze({ 'Water Leakage': 0.1, 'Garbage / Waste': 0.15 }),
+  }),
 });
 
 export const PRIORITY_SCORING_CONFIG = Object.freeze({

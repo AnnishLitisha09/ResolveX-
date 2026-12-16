@@ -114,7 +114,8 @@ const incidentSchema = new mongoose.Schema(
     },
     affectedPopulation: {
       type: Number,
-      min: 0,
+      min: [0, 'Affected population cannot be negative'],
+      max: [10000000, 'Affected population estimate exceeds supported bounds'],
       default: 10,
     },
     reportedRisk: {
@@ -189,6 +190,13 @@ const incidentSchema = new mongoose.Schema(
     resolvedAt: {
       type: Date,
       default: null,
+      validate: {
+        validator(value) {
+          if (!value || !this.createdAt) return true;
+          return new Date(value).getTime() >= new Date(this.createdAt).getTime();
+        },
+        message: 'resolvedAt cannot be earlier than incident createdAt',
+      },
     },
   },
   {
@@ -206,5 +214,18 @@ incidentSchema.index({ status: 1, category: 1, priorityLevel: 1, createdAt: -1 }
 incidentSchema.index({ citizenId: 1, createdAt: -1 });
 incidentSchema.index({ 'location.latitude': 1, 'location.longitude': 1 });
 incidentSchema.index({ title: 'text', description: 'text', 'location.address': 'text' });
+
+incidentSchema.pre('validate', function deduplicateDismissals(next) {
+  if (Array.isArray(this.dismissedDuplicates) && this.dismissedDuplicates.length > 1) {
+    const seen = new Set();
+    this.dismissedDuplicates = this.dismissedDuplicates.filter((id) => {
+      const key = id?.toString();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  next();
+});
 
 export const Incident = mongoose.model('Incident', incidentSchema);

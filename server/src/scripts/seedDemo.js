@@ -24,6 +24,14 @@ import { seedInitialAdmin } from './seedAdmin.js';
 
 const DEMO_USERS = [
   {
+    fullName: 'Demo Department Admin',
+    email: 'demo.admin@resolvex.local',
+    role: ROLES.DEPARTMENT_ADMIN,
+    phone: '+919810000099',
+    skills: [],
+    isAvailable: true,
+  },
+  {
     fullName: 'Aarav Mehta (Demo Citizen)',
     email: 'citizen.one@resolvex.local',
     role: ROLES.CITIZEN,
@@ -126,12 +134,18 @@ export async function seedDemoDataset({ resetDemo = false } = {}) {
   });
   const adminUser = await User.findOne({ email: adminResult.user.email });
 
+  const demoAdminHash = await hashPassword('AdminDemo123!');
   const demoCitizenHash = await hashPassword('CitizenDemo123!');
   const demoWorkerHash = await hashPassword('WorkerDemo123!');
 
   const createdUsers = {};
   for (const spec of DEMO_USERS) {
-    const hash = spec.role === ROLES.FIELD_WORKER ? demoWorkerHash : demoCitizenHash;
+    const hash =
+      spec.role === ROLES.DEPARTMENT_ADMIN
+        ? demoAdminHash
+        : spec.role === ROLES.FIELD_WORKER
+          ? demoWorkerHash
+          : demoCitizenHash;
     createdUsers[spec.email] = await upsertDemoUser(spec, hash);
   }
 

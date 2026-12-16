@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AppLayout } from './layouts/AppLayout.jsx';
+import { AuthLayout } from './layouts/AuthLayout.jsx';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage.jsx';
 import { AdminPortalPage } from './pages/AdminPortalPage.jsx';
 import { AdminSlaPage } from './pages/AdminSlaPage.jsx';
@@ -26,15 +27,17 @@ import { ROLES } from './utils/constants.js';
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="system-status" element={<SystemStatusPage />} />
-        <Route path="unauthorized" element={<UnauthorizedPage />} />
-
+      <Route element={<AuthLayout />}>
         <Route element={<PublicOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
         </Route>
+      </Route>
+
+      <Route element={<AppLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="system-status" element={<SystemStatusPage />} />
+        <Route path="unauthorized" element={<UnauthorizedPage />} />
 
         <Route element={<ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />}>
           <Route path="citizen" element={<CitizenPortalPage />} />

@@ -39,6 +39,7 @@ export const getDuplicateSuggestions = asyncHandler(async (req, res) => {
 export const previewDuplicates = asyncHandler(async (req, res) => {
   const result = await previewDuplicatesForDraft(req.body, {
     threshold: req.body.threshold,
+    citizenId: req.user.role === ROLES.CITIZEN ? req.user._id : null,
   });
 
   res

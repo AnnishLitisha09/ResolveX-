@@ -12,11 +12,11 @@ $$
 D = (0.40 \times \text{textSimilarity}) + (0.30 \times \text{geoSimilarity}) + (0.20 \times \text{categoryMatch}) + (0.10 \times \text{timeProximity})
 $$
 
-- **Text similarity (0–1):** Stop-word-filtered token-based Jaccard similarity $|A \cap B| / |A \cup B|$ over `title + description`.
-- **Geographic similarity (0–1):** Haversine great-circle distance $d$ normalized over 1000 m ($\max(0, 1 - d / 1000)$). Missing coordinates yield `0`.
-- **Category match (0 or 1):** `1` if exact category match, else `0`.
-- **Time proximity (0–1):** Linear decay over 168 hours / 7 days ($\max(0, 1 - \Delta h / 168)$).
-- **Threshold:** Configurable via `DUPLICATE_DETECTION_CONFIG.similarityThreshold` (default `0.65`).
+- **Text similarity (0–1):** Generic + domain stop-word-filtered unigram and bigram Jaccard similarity $|A \cap B| / |A \cup B|$ over `title + description`.
+- **Geographic similarity (0–1):** Haversine great-circle distance $d$ normalized over per-category radius (`Public Safety: 300 m`, `Water Leakage: 500 m`, `Streetlight Failure: 200 m`, `Road Damage: 500 m`, `Drainage Problem: 500 m`, `Garbage / Waste: 400 m`, `Other: 1000 m`), preceded by a MongoDB geospatial bounding-box pre-filter. Missing coordinates receive a neutral `0.5` score.
+- **Category match (0–1):** Graded similarity matrix (`1.0` for identical categories, `0.7` between `Water Leakage` and `Drainage Problem`, `0.4` between `Streetlight Failure` and `Public Safety`, `0.3` between `Drainage Problem` and `Road Damage`, etc.).
+- **Time proximity (0–1):** Linear decay over per-category time windows (`Public Safety: 24 h`, `Water Leakage: 72 h`, `Garbage / Waste: 72 h`, `Drainage Problem: 96 h`, `Road Damage / Streetlight Failure / Other: 168 h`).
+- **Threshold & candidate filtering:** Configurable via `DUPLICATE_DETECTION_CONFIG.similarityThreshold` (default `0.65`), automatically excluding self, rejected incidents, dismissed suggestions, and same-citizen duplicates.
 - **Safety rules:** Never compares an incident with itself, never auto-merges, preserves original `Report` documents, and requires explicit confirmation (`POST /api/intelligence/duplicates/:incidentId/confirm-link`).
 
 ---

@@ -2,11 +2,14 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import app from '../src/app.js';
 import {
+  Assignment,
+  Department,
   EscalationRecord,
   Incident,
   IncidentSla,
   Notification,
   SlaPolicy,
+  User,
 } from '../src/models/index.js';
 import { seedInitialAdmin } from '../src/scripts/seedAdmin.js';
 import {
@@ -349,5 +352,65 @@ describe('SLA Deadlines, Escalation Engine, Analytics Aggregation & Map API', ()
       .post('/api/auth/login')
       .send({ email: { $ne: '' }, password: { $gt: '' } });
     expect(mongoInjectionAttempt.status).toBe(400);
+  });
+
+  it('enforces Department reference, deduplicated skills/dismissals, resolvedAt order, and assignment department matching', async () => {
+    const [deptWater, deptRoads] = await Promise.all([
+      Department.create({ name: 'Water Supply', code: 'WATER', categories: ['Water Leakage'] }),
+      Department.create({ name: 'Road Works', code: 'ROADS', categories: ['Road Damage'] }),
+    ]);
+
+    const worker = await User.create({
+      fullName: 'Schema Worker',
+      email: 'schema.worker@example.com',
+      passwordHash: 'hashed-password-placeholder',
+      role: 'FIELD_WORKER',
+      phone: '+15551234567',
+      departmentId: deptWater._id,
+      skills: ['Water Leakage', 'water leakage', 'Drainage'],
+    });
+    expect(worker.skills).toEqual(['Water Leakage', 'Drainage']);
+
+    const admin = await User.create({
+      fullName: 'Roads Admin',
+      email: 'schema.admin@example.com',
+      passwordHash: 'hashed-password-placeholder',
+      role: 'DEPARTMENT_ADMIN',
+      departmentId: deptRoads._id,
+    });
+
+    const dupRef = new Incident({
+      title: 'Duplicate Ref Target',
+      description: 'Valid target incident for dismissal deduplication.',
+      category: 'Road Damage',
+      location: { address: 'Test Lane', latitude: 28.61, longitude: 77.21 },
+      citizenId: worker._id,
+      slaDeadline: new Date(Date.now() + 86400000),
+    });
+    await dupRef.save();
+
+    const createdAt = new Date('2026-12-16T10:00:00.000Z');
+    const inc = await Incident.create({
+      title: 'Valid Incident Record',
+      description: 'Checks resolvedAt >= createdAt and dismissal dedup.',
+      category: 'Road Damage',
+      location: { address: 'Main St', latitude: 28.62, longitude: 77.22 },
+      citizenId: worker._id,
+      slaDeadline: new Date('2026-12-17T10:00:00.000Z'),
+      dismissedDuplicates: [dupRef._id, dupRef._id],
+      createdAt,
+    });
+    expect(inc.dismissedDuplicates).toHaveLength(1);
+
+    inc.resolvedAt = new Date('2026-12-16T08:00:00.000Z');
+    await expect(inc.save()).rejects.toThrow(/resolvedAt cannot be earlier/i);
+
+    await expect(
+      Assignment.create({
+        incidentId: inc._id,
+        workerId: worker._id,
+        assignedBy: admin._id,
+      })
+    ).rejects.toThrow(/same department/i);
   });
 });

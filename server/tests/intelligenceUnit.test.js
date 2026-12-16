@@ -5,11 +5,14 @@ import {
   hasValidCoordinates,
 } from '../src/utils/geo.util.js';
 import {
+  calculateCategorySimilarity,
   calculateGeographicSimilarity,
   calculateJaccardSimilarity,
   calculateTimeProximity,
+  resolveCategoryThresholds,
   scoreDuplicateCandidate,
   tokenizeText,
+  tokenizeWithBigrams,
 } from '../src/services/intelligence/duplicateDetection.service.js';
 import {
   computeAffectedPopulationFactor,
@@ -27,21 +30,27 @@ import {
 } from '../src/services/intelligence/assignmentRecommendation.service.js';
 
 describe('Rule-Based Intelligence Engine — Deterministic Unit Tests', () => {
-  describe('1. Jaccard Text Similarity', () => {
-    it('tokenizes text by removing punctuation and stop words', () => {
-      const tokens = tokenizeText('The broken streetlight at Main Street near the park!');
-      expect(Array.from(tokens)).toEqual(['broken', 'streetlight', 'main', 'street', 'park']);
+  describe('1. Jaccard Text Similarity, Domain Stop Words & Bigrams', () => {
+    it('tokenizes text by removing punctuation, generic stop words, and domain stop words', () => {
+      const tokens = tokenizeText('The broken streetlight at Main Street near the park road!');
+      expect(Array.from(tokens)).toEqual(['broken', 'streetlight', 'park']);
+
+      const { unigrams, bigrams } = tokenizeWithBigrams('Water pipe burst near corner');
+      expect(Array.from(unigrams)).toEqual(['water', 'pipe', 'burst']);
+      expect(Array.from(bigrams)).toEqual(['water pipe', 'pipe burst']);
     });
 
-    it('computes exact Jaccard similarity on deterministic token sets', () => {
+    it('computes exact unigram + bigram Jaccard similarity on deterministic token sets', () => {
       expect(calculateJaccardSimilarity('Broken streetlight Main Road', 'Broken streetlight Main Road')).toBe(1);
       expect(calculateJaccardSimilarity('Water pipe burst', 'Garbage collection delay')).toBe(0);
 
-      // Set A: {broken, streetlight, pine, road} (4), Set B: {broken, streetlight, oak, ave} (4)
-      // Intersection: {broken, streetlight} (2), Union: 6 => 2/6 = 0.3333
+      // Filtered unigrams+bigrams:
+      // A: {broken, streetlight, pine, "broken streetlight", "streetlight pine"} (5)
+      // B: {broken, streetlight, oak, "broken streetlight", "streetlight oak"} (5)
+      // Intersection: {broken, streetlight, "broken streetlight"} (3), Union: 7 => 3/7 = 0.4286
       expect(
         calculateJaccardSimilarity('Broken streetlight Pine Road', 'Broken streetlight Oak Ave')
-      ).toBeCloseTo(0.3333, 4);
+      ).toBeCloseTo(0.4286, 4);
 
       expect(calculateJaccardSimilarity('', 'Water leak')).toBe(0);
     });
@@ -120,11 +129,48 @@ describe('Rule-Based Intelligence Engine — Deterministic Unit Tests', () => {
 
       const res = scoreDuplicateCandidate(incident, noCoordCandidate);
       expect(res.distanceMeters).toBeNull();
-      expect(res.factors.geoSimilarity).toBe(0);
-      // 0.40*1 + 0.30*0 + 0.20*1 + 0.10*1 = 0.70
-      expect(res.similarityScore).toBe(0.7);
+      expect(res.factors.geoSimilarity).toBe(0.5);
+      // 0.40*1 + 0.30*0.5 + 0.20*1 + 0.10*1 = 0.85
+      expect(res.similarityScore).toBe(0.85);
       expect(calculateGeographicSimilarity(1200, 1000)).toBe(0);
       expect(calculateTimeProximity(new Date('2026-12-01'), new Date('2026-12-16'), 168)).toBe(0);
+    });
+
+    it('uses graded category similarity matrix and per-category distance/time thresholds', () => {
+      expect(calculateCategorySimilarity('Water Leakage', 'Drainage Problem')).toBe(0.7);
+      expect(calculateCategorySimilarity('Streetlight Failure', 'Public Safety')).toBe(0.4);
+      expect(calculateCategorySimilarity('Water Leakage', 'Public Safety')).toBe(0);
+
+      expect(resolveCategoryThresholds('Public Safety')).toEqual({
+        maxDistanceMeters: 300,
+        maxTimeHours: 24,
+      });
+      expect(resolveCategoryThresholds('Streetlight Failure')).toEqual({
+        maxDistanceMeters: 200,
+        maxTimeHours: 168,
+      });
+
+      const now = new Date('2026-12-16T10:00:00.000Z');
+      const source = {
+        _id: 'wl-1',
+        title: 'Flooded junction valve',
+        description: 'Storm water backing up on pavement.',
+        category: 'Water Leakage',
+        location: { latitude: 28.6139, longitude: 77.209 },
+        createdAt: now,
+      };
+      const related = {
+        _id: 'dp-1',
+        title: 'Flooded junction valve',
+        description: 'Storm water backing up on pavement.',
+        category: 'Drainage Problem',
+        location: { latitude: 28.6139, longitude: 77.209 },
+        createdAt: now,
+      };
+      const scored = scoreDuplicateCandidate(source, related);
+      expect(scored.factors.categoryMatch).toBe(0.7);
+      // 0.40*1 + 0.30*1 + 0.20*0.7 + 0.10*1 = 0.94
+      expect(scored.similarityScore).toBe(0.94);
     });
   });
 

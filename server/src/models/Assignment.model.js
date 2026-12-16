@@ -71,6 +71,13 @@ const assignmentSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2000,
       default: '',
+      validate: {
+        validator(value) {
+          if (!value) return true;
+          return value.trim().length >= 3;
+        },
+        message: 'Assignment notes must be at least 3 characters when provided',
+      },
     },
     investigationNotes: {
       type: [investigationNoteSchema],
@@ -104,5 +111,29 @@ const assignmentSchema = new mongoose.Schema(
 
 assignmentSchema.index({ workerId: 1, status: 1, createdAt: -1 });
 assignmentSchema.index({ incidentId: 1, createdAt: -1 });
+
+assignmentSchema.pre('validate', async function validateDepartmentConsistency(next) {
+  if (!this.isNew && !this.isModified('workerId') && !this.isModified('assignedBy')) {
+    return next();
+  }
+  const UserModel = mongoose.models.User;
+  if (!UserModel || !this.workerId || !this.assignedBy) {
+    return next();
+  }
+  const [worker, admin] = await Promise.all([
+    UserModel.findById(this.workerId).select('departmentId').lean(),
+    UserModel.findById(this.assignedBy).select('departmentId').lean(),
+  ]);
+  if (
+    worker?.departmentId &&
+    admin?.departmentId &&
+    worker.departmentId.toString() !== admin.departmentId.toString()
+  ) {
+    return next(
+      new Error('Field worker and assigning administrator must belong to the same department')
+    );
+  }
+  return next();
+});
 
 export const Assignment = mongoose.model('Assignment', assignmentSchema);

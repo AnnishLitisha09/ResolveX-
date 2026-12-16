@@ -43,12 +43,14 @@ const reportSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      minlength: [3, 'Report title must be at least 3 characters'],
       maxlength: 150,
     },
     description: {
       type: String,
       required: true,
       trim: true,
+      minlength: [10, 'Report description must be at least 10 characters'],
       maxlength: 3000,
     },
     category: {

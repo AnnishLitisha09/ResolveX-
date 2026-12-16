@@ -183,6 +183,24 @@ describe('Intelligence & Assignment APIs — MongoDB Integration Tests', () => {
       .get(`/api/intelligence/duplicates/${thirdId}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(dupAfterReject.body.data.suggestions.map((s) => s.incidentId)).not.toContain(firstId);
+
+    // Same-citizen exclusion: Citizen A submitting another identical nearby report should NOT flag their own firstId
+    const selfDupRes = await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${citizenAToken}`)
+      .send({
+        title: 'Broken streetlight at Pine Street intersection',
+        description: 'Streetlight pole 12 has been dark all week creating pedestrian risk.',
+        category: 'Streetlight Failure',
+        address: '13 Pine Street',
+        latitude: 28.61395,
+        longitude: 77.20905,
+      });
+    expect(selfDupRes.status).toBe(201);
+    const selfSuggestionIds = selfDupRes.body.data.duplicateSuggestions.map((s) => s.incidentId);
+    expect(selfSuggestionIds).not.toContain(firstId);
+    // It may still detect Citizen B's thirdId (different citizen), confirming cross-citizen works while own citizen is excluded
+    expect(selfSuggestionIds).toContain(thirdId);
   });
 
   it('recalculates priority score, thresholds, factor breakdown, and logs activity', async () => {
