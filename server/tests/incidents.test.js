@@ -295,6 +295,9 @@ describe('Incident Reporting & Management Workflow', () => {
         address: '88 Main Avenue',
         latitude: '28.63',
         longitude: '77.23',
+        impactLevel: 'SEVERE',
+        affectedPopulation: 600,
+        reportedRisk: 'IMMEDIATE',
       },
     ];
 

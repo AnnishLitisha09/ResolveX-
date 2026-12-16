@@ -25,5 +25,12 @@ export const createFieldWorkerSchema = {
     phone: z.string().trim().max(20).optional().default(''),
     skills: z.array(z.string().trim().min(1)).optional().default([]),
     isAvailable: z.boolean().optional().default(true),
+    baseLocation: z
+      .object({
+        address: z.string().trim().max(300).optional().default(''),
+        latitude: z.number().min(-90).max(90).nullable().optional().default(null),
+        longitude: z.number().min(-180).max(180).nullable().optional().default(null),
+      })
+      .optional(),
   }),
 };

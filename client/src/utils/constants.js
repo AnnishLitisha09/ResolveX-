@@ -78,6 +78,8 @@ export const WORKFLOW_PROGRESS_STEPS = [
 ];
 
 export const PRIORITY_LEVEL_LIST = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+export const IMPACT_LEVEL_LIST = ['LOW', 'MODERATE', 'HIGH', 'SEVERE'];
+export const RISK_LEVEL_LIST = ['LOW', 'MODERATE', 'HIGH', 'IMMEDIATE'];
 
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;

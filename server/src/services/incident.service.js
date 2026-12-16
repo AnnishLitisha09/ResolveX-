@@ -1,11 +1,7 @@
 import {
   ALLOWED_STATUS_TRANSITIONS,
-  CATEGORY_PRIORITY_BASELINE,
-  DUPLICATE_CONSOLIDATION_RADIUS_METERS,
   INCIDENT_STATUSES,
   OPEN_INCIDENT_STATUSES,
-  PRIORITY_LEVELS,
-  PRIORITY_SLA_HOURS,
   WORKER_ALLOWED_STATUS_TRANSITIONS,
 } from '../config/incidentConstants.js';
 import { ROLES } from '../config/roles.js';
@@ -15,27 +11,12 @@ import { Report } from '../models/Report.model.js';
 import { User } from '../models/User.model.js';
 import { emitIncidentEvent } from '../sockets/index.js';
 import { ApiError } from '../utils/ApiError.js';
-import { calculateDistanceMeters, getBoundingBox } from '../utils/geo.util.js';
 import { uploadIncidentEvidence } from './cloudinary.service.js';
+import { findDuplicateSuggestionsForIncident } from './intelligence/duplicateDetection.service.js';
+import { evaluateIncidentPriority } from './intelligence/priorityScoring.service.js';
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function mapScoreToPriorityLevel(score) {
-  if (score >= 85) return PRIORITY_LEVELS.CRITICAL;
-  if (score >= 65) return PRIORITY_LEVELS.HIGH;
-  if (score >= 40) return PRIORITY_LEVELS.MEDIUM;
-  return PRIORITY_LEVELS.LOW;
-}
-
-function computeInitialPriority(category) {
-  const priorityScore = CATEGORY_PRIORITY_BASELINE[category] ?? 40;
-  const priorityLevel = mapScoreToPriorityLevel(priorityScore);
-  const slaHours = PRIORITY_SLA_HOURS[priorityLevel] ?? 48;
-  const slaDeadline = new Date(Date.now() + slaHours * 60 * 60 * 1000);
-
-  return { priorityScore, priorityLevel, slaDeadline };
 }
 
 function buildSearchAndFilterQuery({ search, category, status, priority, startDate, endDate }) {
@@ -96,35 +77,6 @@ async function aggregateIncidentCounts(baseMatch = {}) {
   return { total, byStatus, byPriority };
 }
 
-async function findMatchingOpenIncident({ category, latitude, longitude }) {
-  const box = getBoundingBox(latitude, longitude, DUPLICATE_CONSOLIDATION_RADIUS_METERS);
-
-  const candidates = await Incident.find({
-    category,
-    status: { $in: OPEN_INCIDENT_STATUSES },
-    'location.latitude': { $gte: box.minLat, $lte: box.maxLat },
-    'location.longitude': { $gte: box.minLng, $lte: box.maxLng },
-  }).sort({ createdAt: 1 });
-
-  let closest = null;
-  let minDistance = Infinity;
-
-  for (const candidate of candidates) {
-    const distance = calculateDistanceMeters(
-      latitude,
-      longitude,
-      candidate.location.latitude,
-      candidate.location.longitude
-    );
-    if (distance <= DUPLICATE_CONSOLIDATION_RADIUS_METERS && distance < minDistance) {
-      closest = candidate;
-      minDistance = distance;
-    }
-  }
-
-  return closest;
-}
-
 export async function createIncidentWithReport({ citizenId, payload, files }) {
   const uploadedImages = await uploadIncidentEvidence(files);
 
@@ -134,67 +86,19 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
     longitude: payload.longitude,
   };
 
-  const existingIncident = await findMatchingOpenIncident({
+  const impactLevel = payload.impactLevel || 'MODERATE';
+  const affectedPopulation = payload.affectedPopulation ?? 10;
+  const reportedRisk = payload.reportedRisk || 'MODERATE';
+
+  const priorityEvaluation = evaluateIncidentPriority({
     category: payload.category,
-    latitude: payload.latitude,
-    longitude: payload.longitude,
+    impactLevel,
+    affectedPopulation,
+    reportedRisk,
+    createdAt: new Date(),
+    status: INCIDENT_STATUSES.SUBMITTED,
+    reportCount: 1,
   });
-
-  if (existingIncident) {
-    const report = await Report.create({
-      incidentId: existingIncident._id,
-      citizenId,
-      title: payload.title,
-      description: payload.description,
-      category: payload.category,
-      location,
-      images: uploadedImages,
-    });
-
-    const previousPriority = existingIncident.priorityLevel;
-    existingIncident.reportCount += 1;
-    existingIncident.priorityScore = Math.min(100, existingIncident.priorityScore + 5);
-    existingIncident.priorityLevel = mapScoreToPriorityLevel(existingIncident.priorityScore);
-
-    if (uploadedImages.length > 0) {
-      const remainingSlots = Math.max(0, 10 - existingIncident.images.length);
-      if (remainingSlots > 0) {
-        existingIncident.images.push(...uploadedImages.slice(0, remainingSlots));
-      }
-    }
-
-    await existingIncident.save();
-
-    const priorityNote =
-      previousPriority !== existingIncident.priorityLevel
-        ? ` Priority escalated to ${existingIncident.priorityLevel}.`
-        : '';
-
-    const activity = await IncidentActivity.create({
-      incidentId: existingIncident._id,
-      actorId: citizenId,
-      actorRole: ROLES.CITIZEN,
-      actionType: 'REPORT_SUBMITTED',
-      fromStatus: existingIncident.status,
-      toStatus: existingIncident.status,
-      note: `Additional matching report consolidated (#${existingIncident.reportCount}).${priorityNote}`,
-    });
-
-    emitIncidentEvent('incident:consolidated', {
-      incident: existingIncident,
-      activity,
-      report,
-    });
-
-    return {
-      incident: existingIncident,
-      report,
-      activity,
-      consolidated: true,
-    };
-  }
-
-  const { priorityScore, priorityLevel, slaDeadline } = computeInitialPriority(payload.category);
 
   const incident = await Incident.create({
     title: payload.title,
@@ -203,15 +107,19 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
     location,
     images: uploadedImages,
     citizenId,
-    priorityScore,
-    priorityLevel,
+    impactLevel,
+    affectedPopulation,
+    reportedRisk,
+    priorityScore: priorityEvaluation.priorityScore,
+    priorityLevel: priorityEvaluation.priorityLevel,
+    priorityBreakdown: priorityEvaluation.priorityBreakdown,
     status: INCIDENT_STATUSES.SUBMITTED,
     reportCount: 1,
-    slaDeadline,
+    slaDeadline: priorityEvaluation.slaDeadline,
   });
 
   try {
-    const [report, activity] = await Promise.all([
+    const [report, activity, duplicateCheck] = await Promise.all([
       Report.create({
         incidentId: incident._id,
         citizenId,
@@ -230,6 +138,7 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
         toStatus: INCIDENT_STATUSES.SUBMITTED,
         note: 'Initial citizen report submitted.',
       }),
+      findDuplicateSuggestionsForIncident(incident._id),
     ]);
 
     emitIncidentEvent('incident:created', {
@@ -238,7 +147,12 @@ export async function createIncidentWithReport({ citizenId, payload, files }) {
       report,
     });
 
-    return { incident, report, activity, consolidated: false };
+    return {
+      incident,
+      report,
+      activity,
+      duplicateSuggestions: duplicateCheck.suggestions,
+    };
   } catch (error) {
     await Promise.allSettled([
       Incident.deleteOne({ _id: incident._id }),
@@ -411,6 +325,20 @@ export async function updateIncidentStatus({ incidentId, status: nextStatus, not
   if (nextStatus === INCIDENT_STATUSES.RESOLVED && !incident.resolvedAt) {
     incident.resolvedAt = new Date();
   }
+
+  const updatedPriority = evaluateIncidentPriority({
+    category: incident.category,
+    impactLevel: incident.impactLevel,
+    affectedPopulation: incident.affectedPopulation,
+    reportedRisk: incident.reportedRisk,
+    createdAt: incident.createdAt,
+    status: incident.status,
+    reportCount: incident.reportCount,
+  });
+  incident.priorityScore = updatedPriority.priorityScore;
+  incident.priorityLevel = updatedPriority.priorityLevel;
+  incident.priorityBreakdown = updatedPriority.priorityBreakdown;
+
   await incident.save();
 
   const activity = await IncidentActivity.create({

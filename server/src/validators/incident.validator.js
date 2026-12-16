@@ -1,10 +1,12 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import {
+  IMPACT_LEVEL_LIST,
   INCIDENT_CATEGORIES,
   INCIDENT_STATUS_LIST,
   INCIDENT_STATUSES,
   PRIORITY_LEVEL_LIST,
+  RISK_LEVEL_LIST,
 } from '../config/incidentConstants.js';
 
 const objectIdString = z
@@ -40,6 +42,9 @@ export const createIncidentSchema = {
       .number({ invalid_type_error: 'Longitude must be a valid number' })
       .min(-180, 'Longitude must be between -180 and 180')
       .max(180, 'Longitude must be between -180 and 180'),
+    impactLevel: z.enum(IMPACT_LEVEL_LIST).optional().default('MODERATE'),
+    affectedPopulation: z.coerce.number().int().min(0).max(1000000).optional().default(10),
+    reportedRisk: z.enum(RISK_LEVEL_LIST).optional().default('MODERATE'),
   }),
 };
 

@@ -4,10 +4,41 @@ function toRadians(degrees) {
   return (degrees * Math.PI) / 180;
 }
 
+export function hasValidCoordinates(location) {
+  if (!location || typeof location !== 'object') {
+    return false;
+  }
+  const { latitude, longitude } = location;
+  return (
+    typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
 /**
- * Computes great-circle distance in meters between two lat/lng coordinates.
+ * Computes great-circle Haversine distance in meters between two lat/lng points.
+ * Returns null if either coordinate pair is missing or invalid.
  */
 export function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+  if (
+    typeof lat1 !== 'number' ||
+    typeof lng1 !== 'number' ||
+    typeof lat2 !== 'number' ||
+    typeof lng2 !== 'number' ||
+    !Number.isFinite(lat1) ||
+    !Number.isFinite(lng1) ||
+    !Number.isFinite(lat2) ||
+    !Number.isFinite(lng2)
+  ) {
+    return null;
+  }
+
   const dLat = toRadians(lat2 - lat1);
   const dLng = toRadians(lng2 - lng1);
 

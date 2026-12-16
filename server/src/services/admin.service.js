@@ -19,6 +19,7 @@ export async function createFieldWorker({
   phone = '',
   skills = [],
   isAvailable = true,
+  baseLocation,
 }) {
   const normalizedEmail = email.trim().toLowerCase();
   const exists = await User.exists({ email: normalizedEmail });
@@ -35,6 +36,7 @@ export async function createFieldWorker({
     phone: phone.trim(),
     skills,
     isAvailable,
+    ...(baseLocation ? { baseLocation } : {}),
   });
 
   return worker.toSafeJSON();

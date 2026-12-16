@@ -11,11 +11,13 @@ import * as adminService from './services/adminService.js';
 import * as authService from './services/authService.js';
 import * as healthService from './services/healthService.js';
 import * as incidentService from './services/incidentService.js';
+import * as intelligenceService from './services/intelligenceService.js';
 
 vi.mock('./services/healthService.js');
 vi.mock('./services/authService.js');
 vi.mock('./services/adminService.js');
 vi.mock('./services/incidentService.js');
+vi.mock('./services/intelligenceService.js');
 vi.mock('recharts', async () => {
   const actual = await vi.importActual('recharts');
   return {
@@ -71,6 +73,14 @@ describe('Frontend Incident Reporting, Worker Portal, Admin Users & Analytics', 
     vi.mocked(adminService.fetchUsers).mockResolvedValue({
       success: true,
       data: { users: [], total: 0 },
+    });
+    vi.mocked(intelligenceService.fetchDuplicateSuggestions).mockResolvedValue({
+      success: true,
+      data: { suggestions: [], threshold: 0.65 },
+    });
+    vi.mocked(intelligenceService.fetchWorkerRecommendations).mockResolvedValue({
+      success: true,
+      data: { recommendations: [], totalEligibleWorkers: 0 },
     });
   });
 
@@ -407,5 +417,131 @@ describe('Frontend Incident Reporting, Worker Portal, Admin Users & Analytics', 
     });
     expect(screen.getByText('Incidents by Category')).toBeInTheDocument();
     expect(screen.getByText('14-Day Activity Trend')).toBeInTheDocument();
+  });
+
+  it('renders Admin duplicate suggestions, priority breakdown recalculation, and worker recommendations', async () => {
+    setAuthToken('admin-jwt');
+    vi.mocked(authService.fetchCurrentUser).mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          _id: 'a1',
+          fullName: 'Chief Admin',
+          email: 'admin@resolvex.test',
+          role: 'DEPARTMENT_ADMIN',
+          isActive: true,
+        },
+      },
+    });
+    vi.mocked(incidentService.fetchIncidentById).mockResolvedValue({
+      success: true,
+      data: {
+        incident: {
+          _id: 'inc-200',
+          title: 'Main Ave Water Leak',
+          description: 'Water main leaking across lane.',
+          category: 'Water Leakage',
+          status: 'SUBMITTED',
+          priorityLevel: 'HIGH',
+          priorityScore: 68,
+          impactLevel: 'MODERATE',
+          affectedPopulation: 50,
+          reportedRisk: 'HIGH',
+          priorityBreakdown: {
+            score: 68,
+            factors: {
+              severity: 72,
+              affectedPopulation: 45,
+              urgency: 75,
+              age: 10,
+              communitySupport: 20,
+            },
+            explanation: 'Severity 72/100; Total 68/100 (HIGH)',
+          },
+          reportCount: 1,
+          slaDeadline: '2026-12-17T00:00:00.000Z',
+          createdAt: '2026-12-16T00:00:00.000Z',
+          location: { address: '200 Main Ave', latitude: 28.61, longitude: 77.2 },
+          images: [],
+          citizenId: { fullName: 'Citizen Jane', email: 'jane@example.com' },
+        },
+        reports: [],
+        activities: [],
+        allowedTransitions: ['UNDER_REVIEW', 'ASSIGNED'],
+      },
+    });
+    vi.mocked(intelligenceService.fetchDuplicateSuggestions).mockResolvedValue({
+      success: true,
+      data: {
+        threshold: 0.65,
+        suggestions: [
+          {
+            incidentId: 'inc-150',
+            title: 'Water Leak at 198 Main Ave',
+            status: 'UNDER_REVIEW',
+            category: 'Water Leakage',
+            similarityScore: 0.84,
+            distanceMeters: 42,
+            explanation: 'Similarity 84.0%: 80% text keyword similarity; 42m geographic distance.',
+          },
+        ],
+      },
+    });
+    vi.mocked(intelligenceService.fetchWorkerRecommendations).mockResolvedValue({
+      success: true,
+      data: {
+        totalEligibleWorkers: 1,
+        recommendations: [
+          {
+            worker: { _id: 'w10', fullName: 'Paul Plumber', email: 'paul@resolvex.test' },
+            totalScore: 92,
+            factors: {
+              skillsMatch: 100,
+              workloadSuitability: 100,
+              distanceScore: 60,
+              availability: 100,
+            },
+            explanation: 'Score 92/100: Skills 100/100 (matched: plumbing); Workload 100/100.',
+          },
+        ],
+      },
+    });
+    vi.mocked(intelligenceService.recalculateIncidentPriority).mockResolvedValue({
+      success: true,
+      data: { incident: { _id: 'inc-200', priorityScore: 84, priorityLevel: 'CRITICAL' } },
+    });
+    vi.mocked(incidentService.assignWorkerToIncident).mockResolvedValue({
+      success: true,
+      data: { incident: { _id: 'inc-200', status: 'ASSIGNED' } },
+    });
+
+    renderWithAuth(['/admin/incidents/inc-200']);
+
+    await waitFor(() => {
+      expect(screen.getByText('Water Leak at 198 Main Ave')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Paul Plumber')).toBeInTheDocument();
+    expect(screen.getByText(/Severity 72\/100; Total 68\/100 \(HIGH\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Recalculate Priority/i }));
+    await waitFor(() => {
+      expect(intelligenceService.recalculateIncidentPriority).toHaveBeenCalledWith('inc-200', {
+        impactLevel: 'MODERATE',
+        affectedPopulation: 50,
+        reportedRisk: 'HIGH',
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Assignment/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const confirmButtons = screen.getAllByRole('button', { name: /Confirm Assignment/i });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(incidentService.assignWorkerToIncident).toHaveBeenCalledWith('inc-200', {
+        workerId: 'w10',
+        note: 'Assigned via ranked recommendation (score 92/100).',
+      });
+    });
   });
 });

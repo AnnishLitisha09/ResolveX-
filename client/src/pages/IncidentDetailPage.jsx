@@ -19,6 +19,9 @@ import {
   PriorityBadge,
 } from '../components/common/IncidentBadges.jsx';
 import { IncidentDetailSkeleton } from '../components/common/Skeletons.jsx';
+import { DuplicateSuggestionsPanel } from '../components/intelligence/DuplicateSuggestionsPanel.jsx';
+import { PriorityBreakdownPanel } from '../components/intelligence/PriorityBreakdownPanel.jsx';
+import { WorkerRecommendationsPanel } from '../components/intelligence/WorkerRecommendationsPanel.jsx';
 import { ReadOnlyIncidentMap } from '../components/map/IncidentMap.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
@@ -487,10 +490,29 @@ export function IncidentDetailPage() {
               ))}
             </div>
           </section>
+
+          {isAdmin || user?.role === ROLES.CITIZEN ? (
+            <DuplicateSuggestionsPanel
+              incidentId={incident._id}
+              isAdmin={isAdmin}
+              hideWhenEmpty={!isAdmin}
+              onLinked={loadDetail}
+            />
+          ) : null}
+
+          {isAdmin &&
+          ![INCIDENT_STATUSES.CLOSED, INCIDENT_STATUSES.REJECTED].includes(incident.status) ? (
+            <WorkerRecommendationsPanel incidentId={incident._id} onAssigned={loadDetail} />
+          ) : null}
         </div>
 
         {/* Right Column */}
         <div className="space-y-6">
+          <PriorityBreakdownPanel
+            incident={incident}
+            isAdmin={isAdmin}
+            onRecalculated={loadDetail}
+          />
           {/* Reporter & Assigned Worker Info */}
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div>

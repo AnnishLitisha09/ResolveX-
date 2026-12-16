@@ -20,11 +20,9 @@ export const createIncident = asyncHandler(async (req, res) => {
     files: req.files || [],
   });
 
-  const message = result.consolidated
-    ? 'Report linked to an existing nearby incident'
-    : 'Incident report submitted successfully';
-
-  res.status(201).json(new ApiResponse(201, result, message));
+  res
+    .status(201)
+    .json(new ApiResponse(201, result, 'Incident report submitted successfully'));
 });
 
 export const getMyIncidents = asyncHandler(async (req, res) => {

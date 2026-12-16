@@ -7,9 +7,11 @@ import { useToast } from '../context/ToastContext.jsx';
 import { createIncident } from '../services/incidentService.js';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
+  IMPACT_LEVEL_LIST,
   INCIDENT_CATEGORIES,
   MAX_IMAGES_PER_INCIDENT,
   MAX_IMAGE_SIZE_BYTES,
+  RISK_LEVEL_LIST,
 } from '../utils/constants.js';
 import { formatFileSize } from '../utils/formatters.js';
 
@@ -24,6 +26,9 @@ export function ReportIncidentPage() {
     address: '',
     latitude: null,
     longitude: null,
+    impactLevel: 'MODERATE',
+    affectedPopulation: 10,
+    reportedRisk: 'MODERATE',
   });
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
@@ -178,6 +183,9 @@ export function ReportIncidentPage() {
       payload.append('address', formData.address.trim());
       payload.append('latitude', String(formData.latitude));
       payload.append('longitude', String(formData.longitude));
+      payload.append('impactLevel', formData.impactLevel);
+      payload.append('affectedPopulation', String(formData.affectedPopulation || 0));
+      payload.append('reportedRisk', formData.reportedRisk);
 
       for (const file of selectedFiles) {
         payload.append('images', file);
@@ -185,14 +193,18 @@ export function ReportIncidentPage() {
 
       const response = await createIncident(payload);
       const createdId = response.data?.incident?._id;
-      const isConsolidated = Boolean(response.data?.consolidated);
+      const suggestionCount = response.data?.duplicateSuggestions?.length || 0;
       setIsConfirmOpen(false);
       showToast({
-        type: isConsolidated ? 'info' : 'success',
-        title: isConsolidated ? 'Merged with nearby incident' : 'Incident reported',
-        message: isConsolidated
-          ? 'Your report was preserved and linked to an active nearby incident of the same category.'
-          : 'Your report has been logged and assigned an SLA timeline.',
+        type: suggestionCount > 0 ? 'info' : 'success',
+        title:
+          suggestionCount > 0
+            ? 'Incident submitted — similar report(s) found'
+            : 'Incident reported',
+        message:
+          suggestionCount > 0
+            ? `Found ${suggestionCount} similar incident(s). Review and confirm if you wish to link your report.`
+            : 'Your report has been logged and assigned an SLA timeline.',
       });
       navigate(createdId ? `/citizen/incidents/${createdId}` : '/citizen', { replace: true });
     } catch (err) {
@@ -315,6 +327,64 @@ export function ReportIncidentPage() {
               placeholder="Describe severity, safety risks, and helpful landmarks..."
               className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             />
+          </div>
+
+          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+            <div>
+              <label htmlFor="incident-impact" className="block text-sm font-medium text-slate-700">
+                Estimated Impact
+              </label>
+              <select
+                id="incident-impact"
+                value={formData.impactLevel}
+                onChange={(event) =>
+                  setFormData((prev) => ({ ...prev, impactLevel: event.target.value }))
+                }
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                {IMPACT_LEVEL_LIST.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="incident-population" className="block text-sm font-medium text-slate-700">
+                Est. Affected People
+              </label>
+              <input
+                id="incident-population"
+                type="number"
+                min={0}
+                value={formData.affectedPopulation}
+                onChange={(event) =>
+                  setFormData((prev) => ({ ...prev, affectedPopulation: event.target.value }))
+                }
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="incident-risk" className="block text-sm font-medium text-slate-700">
+                Reported Risk
+              </label>
+              <select
+                id="incident-risk"
+                value={formData.reportedRisk}
+                onChange={(event) =>
+                  setFormData((prev) => ({ ...prev, reportedRisk: event.target.value }))
+                }
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                {RISK_LEVEL_LIST.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 

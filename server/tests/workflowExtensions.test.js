@@ -98,8 +98,8 @@ describe('Consolidation, Worker Dispatch, Analytics & Socket.IO', () => {
     await stopInMemoryMongo();
   });
 
-  it('consolidates nearby matching reports into one Incident while keeping Reports separate', async () => {
-    const { citizenAToken, citizenBToken } = await setupActors();
+  it('keeps duplicate reports separate by default and links them only upon explicit confirmation', async () => {
+    const { adminToken, citizenAToken, citizenBToken } = await setupActors();
 
     const first = await request(app)
       .post('/api/incidents')
@@ -114,17 +114,15 @@ describe('Consolidation, Worker Dispatch, Analytics & Socket.IO', () => {
       });
 
     expect(first.status).toBe(201);
-    expect(first.body.data.consolidated).toBe(false);
     const incidentId = first.body.data.incident._id;
-    const baseScore = first.body.data.incident.priorityScore;
 
-    // Second citizen submits same category ~35m away
+    // Second citizen submits same category nearby -> NOT auto-merged, returns duplicateSuggestions
     const second = await request(app)
       .post('/api/incidents')
       .set('Authorization', `Bearer ${citizenBToken}`)
       .send({
-        title: 'Same pothole near Library',
-        description: 'Cars swerving around the pothole near Library Rd.',
+        title: 'Deep pothole outside Library',
+        description: 'Large pothole damaging tires near the main entrance.',
         category: 'Road Damage',
         address: '12 Library Rd',
         latitude: 28.6141,
@@ -132,10 +130,18 @@ describe('Consolidation, Worker Dispatch, Analytics & Socket.IO', () => {
       });
 
     expect(second.status).toBe(201);
-    expect(second.body.data.consolidated).toBe(true);
-    expect(second.body.data.incident._id).toBe(incidentId);
-    expect(second.body.data.incident.reportCount).toBe(2);
-    expect(second.body.data.incident.priorityScore).toBe(baseScore + 5);
+    const secondId = second.body.data.incident._id;
+    expect(secondId).not.toBe(incidentId);
+    expect(second.body.data.duplicateSuggestions.map((s) => s.incidentId)).toContain(incidentId);
+
+    // Explicit confirmation links the Report onto the existing Incident
+    const confirm = await request(app)
+      .post(`/api/intelligence/duplicates/${secondId}/confirm-link`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ targetIncidentId: incidentId });
+
+    expect(confirm.status).toBe(200);
+    expect(confirm.body.data.targetIncident.reportCount).toBe(2);
 
     const reports = await Report.find({ incidentId });
     expect(reports).toHaveLength(2);

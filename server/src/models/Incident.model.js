@@ -1,10 +1,12 @@
 import mongoose from 'mongoose';
 import {
+  IMPACT_LEVEL_LIST,
   INCIDENT_CATEGORIES,
   INCIDENT_STATUS_LIST,
   INCIDENT_STATUSES,
   PRIORITY_LEVEL_LIST,
   PRIORITY_LEVELS,
+  RISK_LEVEL_LIST,
 } from '../config/incidentConstants.js';
 
 const imageEvidenceSchema = new mongoose.Schema(
@@ -104,6 +106,37 @@ const incidentSchema = new mongoose.Schema(
       required: true,
       default: PRIORITY_LEVELS.MEDIUM,
       index: true,
+    },
+    impactLevel: {
+      type: String,
+      enum: IMPACT_LEVEL_LIST,
+      default: 'MODERATE',
+    },
+    affectedPopulation: {
+      type: Number,
+      min: 0,
+      default: 10,
+    },
+    reportedRisk: {
+      type: String,
+      enum: RISK_LEVEL_LIST,
+      default: 'MODERATE',
+    },
+    priorityBreakdown: {
+      score: { type: Number, min: 0, max: 100, default: 50 },
+      factors: {
+        severity: { type: Number, min: 0, max: 100, default: 50 },
+        affectedPopulation: { type: Number, min: 0, max: 100, default: 20 },
+        urgency: { type: Number, min: 0, max: 100, default: 50 },
+        age: { type: Number, min: 0, max: 100, default: 0 },
+        communitySupport: { type: Number, min: 0, max: 100, default: 20 },
+      },
+      explanation: { type: String, default: '' },
+      calculatedAt: { type: Date, default: Date.now },
+    },
+    dismissedDuplicates: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Incident' }],
+      default: [],
     },
     status: {
       type: String,

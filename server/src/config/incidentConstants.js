@@ -67,15 +67,8 @@ export const PRIORITY_LEVELS = Object.freeze({
 
 export const PRIORITY_LEVEL_LIST = Object.freeze(Object.values(PRIORITY_LEVELS));
 
-export const CATEGORY_PRIORITY_BASELINE = Object.freeze({
-  'Public Safety': 85,
-  'Water Leakage': 70,
-  'Drainage Problem': 65,
-  'Road Damage': 60,
-  'Streetlight Failure': 50,
-  'Garbage / Waste': 45,
-  Other: 35,
-});
+export const IMPACT_LEVEL_LIST = Object.freeze(['LOW', 'MODERATE', 'HIGH', 'SEVERE']);
+export const RISK_LEVEL_LIST = Object.freeze(['LOW', 'MODERATE', 'HIGH', 'IMMEDIATE']);
 
 export const PRIORITY_SLA_HOURS = Object.freeze({
   [PRIORITY_LEVELS.CRITICAL]: 12,
@@ -91,6 +84,6 @@ export const ACTIVITY_ACTION_TYPES = Object.freeze([
   'PRIORITY_UPDATED',
   'WORKER_ASSIGNED',
   'WORKER_RESOLVED',
+  'REPORT_LINKED',
+  'DUPLICATE_REJECTED',
 ]);
-
-export const DUPLICATE_CONSOLIDATION_RADIUS_METERS = 150;
